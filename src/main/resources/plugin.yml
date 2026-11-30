@@ -2,8 +2,9 @@ name: SHCooldowns
 version: '${project.version}'
 main: org.Cry_Legende.sHCooldowns.SHCooldowns
 api-version: '1.20'
+description: Cooldowns sur des groupes de commandes, durée selon la permission, avec bypass et placeholders.
 author: Cry_Legende
-# SHNetwork est facultatif : sans lui, les cooldowns restent locaux à chaque serveur comme avant.
+# SHNetwork est facultatif : sans lui, les cooldowns restent locaux à chaque serveur.
 softdepend: [PlaceholderAPI, SHNetwork]
 # Chargées par Paper dans le classloader du plugin : le serveur n'embarque que les pilotes MySQL et SQLite.
 # Seul le mode réseau (cooldowns en MariaDB) s'en sert.
