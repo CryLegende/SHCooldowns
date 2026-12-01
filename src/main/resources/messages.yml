@@ -4,6 +4,15 @@
 # sont relus en base, juste après son arrivée sur le serveur.
 reseau-chargement: "&7&l« &e&lSH &8&l» &7Tes &edélais de commandes &7sont en cours de chargement, réessaie dans un instant."
 
+# Unités du temps restant (%time% des messages et du placeholder) : jours, heures, minutes, secondes.
+duree-jours: "j"
+duree-heures: "h"
+duree-minutes: "m"
+duree-secondes: "s"
+
+# Placeholder %shcooldowns_time_<id>% écrit sans id de groupe.
+placeholder-id-manquant: "ID Cooldown manquant"
+
 # Commande /shcooldowns
 # Variables : %subcommands% (sous-commandes permises, séparées par |), %player%, %id%, %time%, %count%,
 # %groups% et %aliases% (reload), %file% et %error% (fichier illisible).

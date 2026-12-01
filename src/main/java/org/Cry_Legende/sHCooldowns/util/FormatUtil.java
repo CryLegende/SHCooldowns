@@ -4,6 +4,19 @@ import java.util.concurrent.TimeUnit;
 
 public class FormatUtil {
 
+    // Unités du temps restant (messages.yml : duree-jours, duree-heures, duree-minutes, duree-secondes)
+    private static volatile String[] units = {"j", "h", "m", "s"};
+
+    /** Unités affichées par {@link #formatDuration(long)} ; une unité nulle garde la précédente. */
+    public static void setUnits(String days, String hours, String minutes, String seconds) {
+        String[] current = units;
+        units = new String[]{
+            days != null ? days : current[0],
+            hours != null ? hours : current[1],
+            minutes != null ? minutes : current[2],
+            seconds != null ? seconds : current[3]};
+    }
+
     /**
      * Formate une durée en millisecondes en une chaîne lisible (ex: "1h 30m 5s").
      *
@@ -11,8 +24,9 @@ public class FormatUtil {
      * @return Chaîne formatée.
      */
     public static String formatDuration(long millis) {
+        String[] unit = units;
         if (millis < 0) {
-            return "0s"; // Ou une autre indication d'erreur/temps invalide
+            return "0" + unit[3]; // Ou une autre indication d'erreur/temps invalide
         }
 
         long days = TimeUnit.MILLISECONDS.toDays(millis);
@@ -25,16 +39,16 @@ public class FormatUtil {
 
         StringBuilder sb = new StringBuilder();
         if (days > 0) {
-            sb.append(days).append("j ");
+            sb.append(days).append(unit[0]).append(" ");
         }
         if (hours > 0) {
-            sb.append(hours).append("h ");
+            sb.append(hours).append(unit[1]).append(" ");
         }
         if (minutes > 0) {
-            sb.append(minutes).append("m ");
+            sb.append(minutes).append(unit[2]).append(" ");
         }
         if (seconds > 0 || sb.length() == 0) { // Affiche les secondes si c'est la seule unité ou si le reste est 0
-            sb.append(seconds).append("s");
+            sb.append(seconds).append(unit[3]);
         }
 
         // Supprimer l'espace final s'il y en a un

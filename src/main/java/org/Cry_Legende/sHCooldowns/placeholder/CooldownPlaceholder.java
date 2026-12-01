@@ -34,7 +34,7 @@ public class CooldownPlaceholder extends PlaceholderExpansion {
 
     @Override
     public @NotNull String getVersion() {
-        return plugin.getDescription().getVersion();
+        return plugin.getPluginMeta().getVersion();
     }
 
     @Override
@@ -56,7 +56,7 @@ public class CooldownPlaceholder extends PlaceholderExpansion {
             String cooldownId = params.substring(5); // Enlève "time_"
 
             if (cooldownId.isEmpty()) {
-                return "ID Cooldown manquant";
+                return plugin.getMessage("placeholder-id-manquant");
             }
 
             // Vérifier si le joueur est sur cooldown pour cet ID

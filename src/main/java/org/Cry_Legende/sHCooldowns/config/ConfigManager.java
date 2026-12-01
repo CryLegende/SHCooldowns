@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHCooldowns.config;
 
+import org.Cry_Legende.sHCooldowns.FichierConfig;
 import org.Cry_Legende.sHCooldowns.SHCooldowns;
 import org.Cry_Legende.sHCooldowns.util.TimeUtil;
 import org.bukkit.configuration.ConfigurationSection;
@@ -7,7 +8,6 @@ import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 
-import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -20,6 +20,9 @@ import java.util.logging.Level;
 import java.util.stream.Collectors;
 
 public class ConfigManager {
+
+    // Sections dont les clés sont des entrées de l'utilisateur : les exemples du jar n'y sont jamais ajoutés
+    private static final String[] CONTENUS = {"cooldowns", "aliases"};
 
     private final SHCooldowns plugin;
     private FileConfiguration config;
@@ -40,15 +43,13 @@ public class ConfigManager {
 
     /** Lecture au démarrage : un fichier illisible est signalé et la configuration reste vide. */
     public void loadConfig() {
-        plugin.saveDefaultConfig();
-        YamlConfiguration yaml = new YamlConfiguration();
+        YamlConfiguration yaml;
         try {
-            yaml.load(new File(plugin.getDataFolder(), "config.yml"));
+            yaml = FichierConfig.charger(plugin, "config.yml", CONTENUS);
         } catch (IOException | InvalidConfigurationException e) {
-            plugin.getLogger().log(Level.SEVERE, "config.yml illisible : " + e.getMessage());
+            plugin.getLogger().log(Level.SEVERE, "config.yml illisible : " + raison(e));
             yaml = new YamlConfiguration();
         }
-        plugin.reloadConfig();
         apply(yaml);
     }
 
@@ -58,17 +59,28 @@ public class ConfigManager {
      * @return null si tout est rechargé, sinon « config.yml\nerreur »
      */
     public String reload() {
-        YamlConfiguration yaml = new YamlConfiguration();
+        YamlConfiguration yaml;
         try {
-            yaml.load(new File(plugin.getDataFolder(), "config.yml"));
+            yaml = FichierConfig.charger(plugin, "config.yml", CONTENUS);
         } catch (IOException | InvalidConfigurationException e) {
-            String reason = String.valueOf(e.getMessage()).strip();
+            String reason = raison(e).strip();
             int newline = reason.indexOf('\n');
             return "config.yml\n" + (newline < 0 ? reason : reason.substring(0, newline));
         }
-        plugin.reloadConfig();
         apply(yaml);
         return null;
+    }
+
+    /** Message de l'erreur de lecture, sans le nom du fichier ajouté par FichierConfig. */
+    public static String raison(Exception e) {
+        Throwable cause = e instanceof InvalidConfigurationException && e.getCause() instanceof InvalidConfigurationException
+            ? e.getCause() : e;
+        return String.valueOf(cause.getMessage());
+    }
+
+    /** config.yml tel qu'il a été chargé (valeurs du jar pour les options absentes). */
+    public FileConfiguration getConfig() {
+        return config;
     }
 
     private void apply(FileConfiguration config) {
@@ -79,9 +91,9 @@ public class ConfigManager {
         aliases.clear();
 
         // Charger les messages
-        cooldownMessage = config.getString("cooldown_message", "&cVous devez attendre %time% avant d'utiliser cette commande à nouveau.");
-        noPermissionMessage = config.getString("no_permission_message", "&cVous n'avez pas la permission d'utiliser cette commande.");
-        placeholderReadyMessage = config.getString("placeholder_ready_message", "Prêt");
+        cooldownMessage = texte(config, "cooldown_message", "&cVous devez attendre %time% avant d'utiliser cette commande à nouveau.");
+        noPermissionMessage = texte(config, "no_permission_message", "&cVous n'avez pas la permission d'utiliser cette commande.");
+        placeholderReadyMessage = texte(config, "placeholder_ready_message", "Prêt");
 
 
         // Charger les Cooldowns
@@ -209,6 +221,12 @@ public class ConfigManager {
         }
 
         plugin.getLogger().info("Configuration chargée. " + cooldownGroups.size() + " groupe(s) de cooldowns et " + aliases.size() + " alias chargés.");
+    }
+
+    /** Texte de config.yml (valeur du jar si l'option manque) ; {@code secours} seulement si le fichier était illisible. */
+    private static String texte(FileConfiguration config, String cle, String secours) {
+        String valeur = config.getString(cle);
+        return valeur != null ? valeur : secours;
     }
 
     // Méthode privée pour l'interface de la fonction de chargement

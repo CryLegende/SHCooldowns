@@ -12,6 +12,7 @@ import org.Cry_Legende.sHCooldowns.placeholder.CooldownPlaceholder;
 import org.Cry_Legende.sHCooldowns.util.FormatUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -113,18 +114,19 @@ public final class SHCooldowns extends JavaPlugin {
      * ne sont chargées qu'ici : sans lui, le plugin se comporte exactement comme avant.
      */
     private void enableNetwork() {
-        if (!getConfig().getBoolean("reseau.actif", true)) return;
+        FileConfiguration config = configManager.getConfig();
+        if (!config.getBoolean("reseau.actif", true)) return;
         if (!Bukkit.getPluginManager().isPluginEnabled("SHNetwork")) return;
         CooldownDatabase db = null;
         try {
             NetworkLink link = ShNetworkLink.open();
             db = new CooldownDatabase(
-                getConfig().getString("reseau.base-de-donnees.url"),
-                getConfig().getString("reseau.base-de-donnees.utilisateur"),
-                getConfig().getString("reseau.base-de-donnees.mot-de-passe"),
-                Math.max(250, getConfig().getInt("reseau.base-de-donnees.delai-ms", 3000)));
+                config.getString("reseau.base-de-donnees.url"),
+                config.getString("reseau.base-de-donnees.utilisateur"),
+                config.getString("reseau.base-de-donnees.mot-de-passe"),
+                Math.max(250, config.getInt("reseau.base-de-donnees.delai-ms", 3000)));
             db.createTable();
-            Duration wait = Duration.ofSeconds(Math.max(1, getConfig().getInt("reseau.attente-max-secondes", 10)));
+            Duration wait = Duration.ofSeconds(Math.max(1, config.getInt("reseau.attente-max-secondes", 10)));
             NetworkCooldowns net = new NetworkCooldowns(this, cooldownManager, db, link, wait);
             net.start();
             network = net;
@@ -137,27 +139,27 @@ public final class SHCooldowns extends JavaPlugin {
 
     /** messages.yml lu sans rien appliquer, avec les valeurs du jar pour toute clé absente du fichier du serveur. */
     private YamlConfiguration readMessages() throws IOException, InvalidConfigurationException {
-        File file = new File(getDataFolder(), "messages.yml");
-        if (!file.exists()) saveResource("messages.yml", false);
-        YamlConfiguration yaml = new YamlConfiguration();
-        yaml.load(file);
-        try (InputStreamReader defaults = new InputStreamReader(Objects.requireNonNull(getResource("messages.yml")), StandardCharsets.UTF_8)) {
-            yaml.setDefaults(YamlConfiguration.loadConfiguration(defaults));
-        }
-        return yaml;
+        return FichierConfig.charger(this, "messages.yml");
     }
 
     private void loadMessages() {
         try {
             messages = readMessages();
         } catch (Exception e) {
-            getLogger().log(Level.SEVERE, "messages.yml illisible, textes par défaut utilisés : " + e.getMessage());
+            getLogger().log(Level.SEVERE, "messages.yml illisible, textes par défaut utilisés : " + ConfigManager.raison(e));
             messages = new YamlConfiguration();
             try (InputStreamReader defaults = new InputStreamReader(Objects.requireNonNull(getResource("messages.yml")), StandardCharsets.UTF_8)) {
                 messages.setDefaults(YamlConfiguration.loadConfiguration(defaults));
             } catch (Exception ignored) {
             }
         }
+        applyMessages();
+    }
+
+    /** Unités du temps restant, lues dans messages.yml. */
+    private void applyMessages() {
+        FormatUtil.setUnits(messages.getString("duree-jours"), messages.getString("duree-heures"),
+            messages.getString("duree-minutes"), messages.getString("duree-secondes"));
     }
 
     /**
@@ -172,7 +174,7 @@ public final class SHCooldowns extends JavaPlugin {
         try {
             newMessages = readMessages();
         } catch (IOException | InvalidConfigurationException e) {
-            String reason = String.valueOf(e.getMessage()).strip();
+            String reason = ConfigManager.raison(e).strip();
             int newline = reason.indexOf('\n');
             errors.add("messages.yml\n" + (newline < 0 ? reason : reason.substring(0, newline)));
         }
@@ -194,13 +196,15 @@ public final class SHCooldowns extends JavaPlugin {
         }
         if (errors.isEmpty()) {
             messages = newMessages;
+            applyMessages();
         }
         return errors;
     }
 
     /** Texte de messages.yml, couleurs appliquées et variables remplacées (paires « %nom% », « valeur »). */
     public String getMessage(String key, String... placeholders) {
-        String text = messages.getString(key, key);
+        String text = messages.getString(key);
+        if (text == null) text = key;
         for (int i = 0; i + 1 < placeholders.length; i += 2) {
             text = text.replace(placeholders[i], placeholders[i + 1]);
         }
