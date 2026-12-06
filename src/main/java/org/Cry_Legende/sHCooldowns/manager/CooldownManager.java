@@ -1,27 +1,38 @@
 package org.Cry_Legende.sHCooldowns.manager;
 
-import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.Cry_Legende.sHCooldowns.SHCooldowns; // Importer la classe principale pour le logger
 
 import java.io.File;
 import java.io.IOException;
-import java.util.HashMap;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
+import java.util.logging.Logger;
 
+/**
+ * Cooldowns en cours, en mémoire, lus et écrits par tous les fils (commandes des joueurs, placeholders, fil
+ * d'enregistrement). Chaque opération sur un joueur est atomique.
+ */
 public class CooldownManager {
 
-    private final SHCooldowns plugin; // Ajout d'une référence au plugin pour le logger
+    private final Logger log;
     // Stocke les cooldowns actifs : UUID Joueur -> Map<Cooldown ID, Timestamp Fin Cooldown>
     private final Map<UUID, Map<String, Long>> activeCooldowns = new ConcurrentHashMap<>();
+    // Un cooldown posé, fusionné ou retiré depuis la dernière écriture de cooldowns_data.yml
+    private volatile boolean dirty;
     // Mode réseau : prévenu de chaque cooldown posé pour l'écrire en base. Nul sur un serveur seul.
     private volatile Sink sink;
 
-    /** Reçoit chaque cooldown posé (mode réseau). Ne doit jamais bloquer : appelé depuis le fil principal. */
+    /** Reçoit chaque cooldown posé (mode réseau). Ne doit jamais bloquer : appelé depuis le fil qui traite la commande. */
     public interface Sink {
         void onSet(UUID playerUUID, String cooldownId, long expiryTime);
 
@@ -30,8 +41,8 @@ public class CooldownManager {
         }
     }
 
-    public CooldownManager(SHCooldowns plugin) { // Modifier le constructeur
-        this.plugin = plugin;
+    public CooldownManager(Logger log) {
+        this.log = log;
     }
 
     public void setSink(Sink sink) {
@@ -53,12 +64,45 @@ public class CooldownManager {
                 map.merge(idLower, entry.getValue(), Math::max);
                 return map;
             });
+            dirty = true;
         }
     }
 
+    /**
+     * Pose le cooldown d'un groupe si le joueur n'en a pas déjà un en cours, en une seule opération : deux
+     * commandes du même joueur traitées en même temps ne peuvent pas passer toutes les deux.
+     *
+     * @param cooldownId     identifiant du groupe (ex: "repair", "repair_all")
+     * @param durationMillis durée du cooldown en millisecondes
+     * @return 0 si le cooldown vient d'être posé (la commande peut passer), sinon le temps restant en millisecondes
+     */
+    public long tryAcquire(UUID playerUUID, String cooldownId, long durationMillis) {
+        String idLower = cooldownId.toLowerCase(Locale.ROOT);
+        long[] remaining = {0L};
+        long[] expiry = {0L};
+        activeCooldowns.compute(playerUUID, (k, map) -> {
+            long now = System.currentTimeMillis();
+            if (map == null) map = new ConcurrentHashMap<>();
+            Long current = map.get(idLower);
+            if (current != null && current > now) {
+                remaining[0] = current - now;
+            } else if (durationMillis > 0) {
+                expiry[0] = now + durationMillis;
+                map.put(idLower, expiry[0]);
+            }
+            return map.isEmpty() ? null : map;
+        });
+        if (remaining[0] > 0 || expiry[0] == 0L) {
+            return remaining[0];
+        }
+        dirty = true;
+        Sink network = sink;
+        if (network != null) network.onSet(playerUUID, idLower, expiry[0]);
+        return 0L;
+    }
 
     /**
-     * Applique un cooldown à un joueur pour un groupe de commandes spécifique.
+     * Applique un cooldown à un joueur pour un groupe de commandes, qu'il en ait déjà un ou non.
      *
      * @param playerUUID     UUID du joueur.
      * @param cooldownId     L'identifiant unique du groupe de cooldown (ex: "repair", "repair_all").
@@ -76,6 +120,7 @@ public class CooldownManager {
             map.put(idLower, expiryTime);
             return map;
         });
+        dirty = true;
 
         Sink network = sink;
         if (network != null) network.onSet(playerUUID, idLower, expiryTime);
@@ -83,7 +128,7 @@ public class CooldownManager {
 
     /** Cooldowns actifs d'un joueur (id -> échéance), triés par id. */
     public Map<String, Long> getActive(UUID playerUUID) {
-        Map<String, Long> active = new java.util.TreeMap<>();
+        Map<String, Long> active = new TreeMap<>();
         Map<String, Long> playerCooldowns = activeCooldowns.get(playerUUID);
         if (playerCooldowns != null) {
             long now = System.currentTimeMillis();
@@ -117,20 +162,10 @@ public class CooldownManager {
             }
             return map.isEmpty() ? null : map;
         });
+        dirty = true;
         Sink network = sink;
         if (network != null) network.onClear(playerUUID, idLower);
         return removed[0];
-    }
-
-    /**
-     * Vérifie si un joueur est actuellement en cooldown pour un groupe de commandes spécifique.
-     *
-     * @param playerUUID UUID du joueur.
-     * @param cooldownId L'identifiant unique du groupe de cooldown.
-     * @return true si le joueur est en cooldown, false sinon.
-     */
-    public boolean isOnCooldown(UUID playerUUID, String cooldownId) {
-        return getRemainingCooldown(playerUUID, cooldownId) > 0;
     }
 
     /**
@@ -162,13 +197,8 @@ public class CooldownManager {
     /**
      * Supprime un cooldown spécifique pour un joueur (utilisé quand le temps est écoulé).
      * Seulement si l'échéance est toujours celle qu'on a lue : un cooldown reposé entre-temps est conservé.
-     *
-     * @param playerUUID UUID du joueur.
-     * @param cooldownId L'identifiant unique du groupe de cooldown.
-     * @param expiry     Échéance lue, expirée.
      */
-    private void removeCooldown(UUID playerUUID, String cooldownId, long expiry) {
-        String idLower = cooldownId.toLowerCase(Locale.ROOT);
+    private void removeCooldown(UUID playerUUID, String idLower, long expiry) {
         activeCooldowns.computeIfPresent(playerUUID, (k, map) -> {
             map.remove(idLower, expiry);
             // Si le joueur n'a plus aucun cooldown, on supprime son entrée de la map principale
@@ -187,6 +217,11 @@ public class CooldownManager {
         }
     }
 
+    /** Vrai si des cooldowns ont changé depuis la dernière écriture du fichier. */
+    public boolean isDirty() {
+        return dirty;
+    }
+
     /**
      * Sauvegarde les cooldowns actifs dans un fichier.
      *
@@ -197,55 +232,50 @@ public class CooldownManager {
     }
 
     /**
+     * Écrit les cooldowns encore actifs, d'un coup : le fichier est écrit à côté puis remplacé, donc un arrêt brutal
+     * pendant l'écriture laisse l'ancien fichier intact.
+     *
      * @param quiet pas de message en console (sauvegarde périodique)
      */
     public synchronized void saveCooldowns(File dataFile, boolean quiet) {
+        dirty = false;
         YamlConfiguration cooldownsConfig = new YamlConfiguration();
         int savedCount = 0;
         long currentTime = System.currentTimeMillis();
 
         for (Map.Entry<UUID, Map<String, Long>> playerEntry : activeCooldowns.entrySet()) {
-            UUID playerUUID = playerEntry.getKey();
-            Map<String, Long> playerCooldowns = playerEntry.getValue();
-            Map<String, Long> validCooldownsToSave = new HashMap<>();
-
-            for (Map.Entry<String, Long> cooldownEntry : playerCooldowns.entrySet()) {
+            String player = playerEntry.getKey().toString();
+            for (Map.Entry<String, Long> cooldownEntry : playerEntry.getValue().entrySet()) {
                 // On ne sauvegarde que les cooldowns qui ne sont pas encore expirés
                 if (cooldownEntry.getValue() > currentTime) {
-                    validCooldownsToSave.put(cooldownEntry.getKey(), cooldownEntry.getValue());
-                }
-            }
-
-            if (!validCooldownsToSave.isEmpty()) {
-                // Conversion UUID en String pour la clé YAML
-                // Stocker sous la forme playerUUID.cooldownId = expirationTime
-                for (Map.Entry<String, Long> entry : validCooldownsToSave.entrySet()) {
-                    cooldownsConfig.set(playerUUID.toString() + "." + entry.getKey(), entry.getValue());
+                    cooldownsConfig.set(player + "." + cooldownEntry.getKey(), cooldownEntry.getValue());
                     savedCount++;
                 }
             }
         }
 
-        if (savedCount > 0) {
-            try {
-                cooldownsConfig.save(dataFile);
-                if (!quiet) plugin.getLogger().info("Sauvegardé " + savedCount + " cooldown(s) actif(s) dans " + dataFile.getName());
-            } catch (IOException e) {
-                plugin.getLogger().log(Level.SEVERE, "Impossible de sauvegarder les cooldowns dans " + dataFile.getName(), e);
+        try {
+            if (savedCount == 0) {
+                // plus rien d'actif : pas de fichier
+                Files.deleteIfExists(dataFile.toPath());
+                if (!quiet) log.info("Aucun cooldown actif à sauvegarder.");
+                return;
             }
-        } else {
-            if (!quiet) plugin.getLogger().info("Aucun cooldown actif à sauvegarder.");
-            // Si le fichier existe et est vide, on peut le supprimer pour nettoyer
-            if (dataFile.exists() && dataFile.length() == 0) {
-                dataFile.delete();
-            } else if (dataFile.exists() && savedCount == 0) {
-                // Si des données existaient mais plus rien d'actif, on vide le fichier
-                try {
-                    cooldownsConfig.save(dataFile); // sauvegarde un fichier vide
-                } catch (IOException e) {
-                    plugin.getLogger().log(Level.SEVERE, "Impossible de vider le fichier des cooldowns: " + dataFile.getName(), e);
-                }
-            }
+            ecrire(dataFile.toPath(), cooldownsConfig.saveToString());
+            if (!quiet) log.info("Sauvegardé " + savedCount + " cooldown(s) actif(s) dans " + dataFile.getName());
+        } catch (IOException e) {
+            dirty = true;
+            log.log(Level.SEVERE, "Impossible de sauvegarder les cooldowns dans " + dataFile.getName(), e);
+        }
+    }
+
+    private static void ecrire(Path cible, String texte) throws IOException {
+        Path temporaire = cible.resolveSibling(cible.getFileName() + ".tmp");
+        Files.writeString(temporaire, texte, StandardCharsets.UTF_8);
+        try {
+            Files.move(temporaire, cible, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(temporaire, cible, StandardCopyOption.REPLACE_EXISTING);
         }
     }
 
@@ -256,7 +286,7 @@ public class CooldownManager {
      */
     public void loadCooldowns(File dataFile) {
         if (!dataFile.exists()) {
-            plugin.getLogger().info("Aucun fichier de données de cooldowns (" + dataFile.getName() + ") trouvé, aucun cooldown chargé.");
+            log.info("Aucun fichier de données de cooldowns (" + dataFile.getName() + ") trouvé, aucun cooldown chargé.");
             return;
         }
 
@@ -266,39 +296,40 @@ public class CooldownManager {
         long currentTime = System.currentTimeMillis();
 
         for (String playerUUIDString : cooldownsConfig.getKeys(false)) {
+            UUID playerUUID;
             try {
-                UUID playerUUID = UUID.fromString(playerUUIDString);
-                Map<String, Long> playerLoadedCooldowns = new ConcurrentHashMap<>();
-
-                for (String cooldownId : cooldownsConfig.getConfigurationSection(playerUUIDString).getKeys(false)) {
-                    long expiryTime = cooldownsConfig.getLong(playerUUIDString + "." + cooldownId);
-
-                    if (expiryTime > currentTime) { // Ne charge que les cooldowns encore valides
-                        playerLoadedCooldowns.put(cooldownId.toLowerCase(Locale.ROOT), expiryTime);
-                        loadedCount++;
-                    } else {
-                        expiredCount++;
-                    }
-                }
-
-                if (!playerLoadedCooldowns.isEmpty()) {
-                    activeCooldowns.put(playerUUID, playerLoadedCooldowns);
-                }
-
+                playerUUID = UUID.fromString(playerUUIDString);
             } catch (IllegalArgumentException e) {
-                plugin.getLogger().warning("UUID invalide '" + playerUUIDString + "' trouvé dans " + dataFile.getName() + ". Entrée ignorée.");
-            } catch (NullPointerException e) {
-                plugin.getLogger().warning("Structure invalide pour l'UUID '" + playerUUIDString + "' dans " + dataFile.getName() + ". Entrée ignorée.");
+                log.warning("UUID invalide '" + playerUUIDString + "' trouvé dans " + dataFile.getName() + ". Entrée ignorée.");
+                continue;
+            }
+            ConfigurationSection section = cooldownsConfig.getConfigurationSection(playerUUIDString);
+            if (section == null) {
+                log.warning("Structure invalide pour l'UUID '" + playerUUIDString + "' dans " + dataFile.getName() + ". Entrée ignorée.");
+                continue;
+            }
+            Map<String, Long> playerLoadedCooldowns = new ConcurrentHashMap<>();
+            for (String cooldownId : section.getKeys(false)) {
+                long expiryTime = section.getLong(cooldownId);
+                if (expiryTime > currentTime) { // Ne charge que les cooldowns encore valides
+                    playerLoadedCooldowns.put(cooldownId.toLowerCase(Locale.ROOT), expiryTime);
+                    loadedCount++;
+                } else {
+                    expiredCount++;
+                }
+            }
+            if (!playerLoadedCooldowns.isEmpty()) {
+                activeCooldowns.put(playerUUID, playerLoadedCooldowns);
             }
         }
         if (loadedCount > 0) {
-            plugin.getLogger().info("Chargé " + loadedCount + " cooldown(s) depuis " + dataFile.getName() + ".");
+            log.info("Chargé " + loadedCount + " cooldown(s) depuis " + dataFile.getName() + ".");
         }
         if (expiredCount > 0) {
-            plugin.getLogger().info(expiredCount + " cooldown(s) expiré(s) n'ont pas été rechargés depuis " + dataFile.getName() + ".");
+            log.info(expiredCount + " cooldown(s) expiré(s) n'ont pas été rechargés depuis " + dataFile.getName() + ".");
         }
         if (loadedCount == 0 && expiredCount == 0) {
-            plugin.getLogger().info("Le fichier de données de cooldowns (" + dataFile.getName() + ") était vide ou ne contenait que des données expirées.");
+            log.info("Le fichier de données de cooldowns (" + dataFile.getName() + ") était vide ou ne contenait que des données expirées.");
         }
     }
 }

@@ -55,9 +55,15 @@ Sans argument, ou avec une sous-commande inconnue, une ligne d'usage ne liste qu
 | `shcooldowns.bypass.all` | Contourner tous les cooldowns. | `false` |
 | `permission:` d'une entrée | Durée réservée aux joueurs qui ont ce nœud (par exemple `shcooldowns.repairvip`). | `op` |
 
+## Cooldowns
+
+Un cooldown est posé à la première commande d'un groupe (`shared_commands`) ; tant qu'il court, toute commande du groupe est refusée avec le temps restant. La règle appliquée est la première qui correspond au joueur : les paliers à `permission` d'abord, puis la durée la plus courte. La pose et le refus sont une seule opération : deux commandes simultanées du même joueur ne passent pas toutes les deux.
+
+Les cooldowns en cours sont écrits dans `cooldowns_data.yml` toutes les `sauvegarde-secondes` secondes quand ils ont changé, par remplacement du fichier (un arrêt brutal pendant l'écriture laisse l'ancien intact), et à l'arrêt du plugin.
+
 ## Alias de commandes
 
-La section `aliases` de `config.yml` remplace une commande tapée par sa cible avant l'exécution (`/ae` devient `/enchanter`...). Ces alias ne sont pas des commandes enregistrées : `/shcooldowns` n'en a aucun.
+La section `aliases` de `config.yml` remplace une commande tapée par sa cible avant l'exécution (`/ci` devient `/trash`...). Les arguments tapés suivent la cible, avec leur casse, et l'alias le plus long qui correspond gagne. Un `*` après un espace (`/pw *`) vise la commande seule ou suivie de n'importe quels arguments, jamais une commande qui commence par les mêmes lettres (`/pweather`) ; la cible est alors utilisée telle quelle. Un `*` collé (`/pw*`) vise toute commande qui commence par ces lettres. Ces alias ne sont pas des commandes enregistrées : `/shcooldowns` n'en a aucun.
 
 ## Configuration
 

@@ -3,7 +3,6 @@ package org.Cry_Legende.sHCooldowns.placeholder;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import org.Cry_Legende.sHCooldowns.SHCooldowns;
 import org.Cry_Legende.sHCooldowns.config.ConfigManager;
-import org.Cry_Legende.sHCooldowns.config.CooldownEntry;
 import org.Cry_Legende.sHCooldowns.manager.CooldownManager;
 import org.Cry_Legende.sHCooldowns.util.FormatUtil;
 import org.bukkit.OfflinePlayer;
@@ -52,7 +51,7 @@ public class CooldownPlaceholder extends PlaceholderExpansion {
         // Exemple : %shcooldowns_time_repair% -> params = "time_repair"
         // Exemple : %shcooldowns_time_repair_all% -> params = "time_repair_all"
 
-        if (params.toLowerCase().startsWith("time_")) {
+        if (params.regionMatches(true, 0, "time_", 0, 5)) {
             String cooldownId = params.substring(5); // Enlève "time_"
 
             if (cooldownId.isEmpty()) {

@@ -14,9 +14,11 @@ import org.bukkit.Bukkit;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.permissions.Permission;
+import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.io.File; // Nouvel import
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -24,6 +26,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 
 public final class SHCooldowns extends JavaPlugin {
@@ -31,13 +34,14 @@ public final class SHCooldowns extends JavaPlugin {
     private ConfigManager configManager;
     private CooldownManager cooldownManager;
     private CooldownPlaceholder cooldownPlaceholder;
-    private File cooldownsDataFile; // Nouveau champ pour le fichier de données
+    private File cooldownsDataFile;
     // Non nul seulement avec SHNetwork : les cooldowns passent aussi par la base partagée
-    private NetworkCooldowns network;
-    private YamlConfiguration messages;
+    private volatile NetworkCooldowns network;
+    private volatile YamlConfiguration messages;
 
     @Override
     public void onEnable() {
+        declarePermissions();
         // Initialiser le fichier de données de cooldowns
         cooldownsDataFile = new File(getDataFolder(), "cooldowns_data.yml");
 
@@ -53,16 +57,29 @@ public final class SHCooldowns extends JavaPlugin {
         loadMessages();
 
         // Initialiser les managers
-        cooldownManager = new CooldownManager(this); // Passer "this" au constructeur
+        cooldownManager = new CooldownManager(getLogger());
         cooldownManager.loadCooldowns(cooldownsDataFile); // Charger les cooldowns persistants
         enableNetwork();
 
-        // Toutes les 5 minutes : purge des cooldowns expirés et sauvegarde (un arrêt brutal ne perd plus les cooldowns en cours)
-        getServer().getScheduler().runTaskTimerAsynchronously(this, () -> {
-            cooldownManager.cleanupExpiredCooldowns();
-            cooldownManager.saveCooldowns(cooldownsDataFile, true);
-            if (network != null) network.purge();
-        }, 6000L, 6000L);
+        // Purge des cooldowns expirés et écriture de ceux qui ont changé (un arrêt brutal ne perd que les dernières secondes).
+        // Réveil toutes les 5 s, travail à l'intervalle de config.yml : un rechargement le prend en compte.
+        long[] last = {System.nanoTime(), System.nanoTime()};
+        getServer().getAsyncScheduler().runAtFixedRate(this, task -> {
+            long now = System.nanoTime();
+            long interval = TimeUnit.SECONDS.toNanos(Math.max(5, configManager.getConfig().getLong("sauvegarde-secondes", 60)));
+            if (now - last[0] >= interval) {
+                last[0] = now;
+                cooldownManager.cleanupExpiredCooldowns();
+                if (cooldownManager.isDirty()) {
+                    cooldownManager.saveCooldowns(cooldownsDataFile, true);
+                }
+            }
+            NetworkCooldowns net = network;
+            if (net != null && now - last[1] >= TimeUnit.MINUTES.toNanos(5)) {
+                last[1] = now;
+                net.purge();
+            }
+        }, 5, 5, TimeUnit.SECONDS);
 
         // Enregistrer les listeners
         getServer().getPluginManager().registerEvents(new PlayerCommandListener(this, configManager, cooldownManager), this);
@@ -107,6 +124,16 @@ public final class SHCooldowns extends JavaPlugin {
             }
         }
 
+    }
+
+    /** Déclare les permissions de plugin.yml si le serveur ne l'a pas fait (chargement à chaud). */
+    private void declarePermissions() {
+        PluginManager pm = getServer().getPluginManager();
+        for (Permission permission : getPluginMeta().getPermissions()) {
+            if (pm.getPermission(permission.getName()) == null) {
+                pm.addPermission(permission);
+            }
+        }
     }
 
     /**

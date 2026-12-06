@@ -23,8 +23,12 @@
 # Placeholder : %shcooldowns_time_<id>% = temps restant du groupe <id> pour le joueur.
 #
 # cooldown_message : message envoyé pendant un cooldown (%time%). no_permission_message : refus de /shcooldowns.
+# sauvegarde-secondes : intervalle d'écriture des cooldowns en cours dans cooldowns_data.yml (rien n'est écrit sans changement).
 # cooldowns.<id>.default / .<palier> : cooldown (durée 24h, 30m, 10s...), shared_commands, permission du palier.
-# aliases : remplace la commande tapée par la cible avant son exécution ('*' en fin d'alias : tous les arguments).
+# aliases : remplace la commande tapée par la cible avant son exécution. Les arguments tapés suivent la cible, avec leur casse.
+#   '/ci': '/trash'     /ci Nom devient /trash Nom.
+#   '/pw *': '/is warps'  '*' après un espace : /pw et /pw avec n'importe quels arguments (jamais /pweather), cible seule.
+#   '/pw*': '/is warps'   '*' collé : toute commande qui commence par /pw.
 #
 # Les messages de /shcooldowns et du mode réseau sont dans 'messages.yml'.
 # ======================================================================== #
@@ -74,6 +78,9 @@ aliases:
 
 # Message affiché par PAPI lorsque le joueur n'est pas en cooldown pour la commande demandée
 placeholder_ready_message: "Prêt"
+
+# Intervalle, en secondes, d'écriture des cooldowns en cours dans cooldowns_data.yml (minimum 5, rien n'est écrit sans changement).
+sauvegarde-secondes: 60
 
 # Mode réseau. Actif seulement si SHNetwork est installé et 'actif' vaut true : les cooldowns sont alors écrits
 # dans la base partagée (table shcooldowns : uuid, id, expiry) et relus à l'arrivée du joueur sur un serveur.
