@@ -20,18 +20,7 @@ Utilisé sur : **Opale**.
 
 ## Dépendances
 
-- Optionnelles : `PlaceholderAPI`, `SHNetwork` (mode réseau)
-
-## Mode réseau
-
-Avec **SHNetwork** installé (et `reseau.actif: true`, valeur par défaut), plusieurs serveurs de jeu partagent les cooldowns :
-
-- chaque cooldown posé est écrit en MariaDB (table `shcooldowns` : `uuid`, `id`, `expiry`), sur un fil à part ;
-- au départ d'un joueur, SHNetwork attend que ces écritures soient finies ;
-- à son arrivée sur l'autre serveur, ses cooldowns sont relus en base et fusionnés avec ceux de la mémoire (l'échéance la plus tardive gagne), si bien qu'un `/fix` pris sur un serveur reste bloqué sur l'autre ;
-- le temps de cette relecture, les commandes soumises à un cooldown sont refusées avec le message `reseau-chargement`.
-
-Sans SHNetwork, ou sans les clés `reseau` dans la configuration, les cooldowns restent locaux à chaque serveur, dans le fichier `cooldowns_data.yml`. Si la base est injoignable, le joueur garde les cooldowns de son serveur. La table se crée toute seule au démarrage, ou à la main avec `sql/schema.sql`.
+- Optionnelles : `PlaceholderAPI`
 
 ## Commandes
 
@@ -39,7 +28,7 @@ Sans SHNetwork, ou sans les clés `reseau` dans la configuration, les cooldowns 
 |---|---|---|---|
 | `/shcooldowns reload` | — | Relit `config.yml` et `messages.yml`. Un fichier illisible ne change rien ; les cooldowns en cours sont conservés. | `shcooldowns.admin.reload` |
 | `/shcooldowns info <joueur>` | — | Cooldowns actifs d'un joueur (connecté, ou par UUID) et temps restant. | `shcooldowns.admin.info` |
-| `/shcooldowns reset <joueur> [id\|all]` | — | Retire le cooldown d'un groupe, ou tous sans id (en mode réseau, aussi en base). | `shcooldowns.admin.reset` |
+| `/shcooldowns reset <joueur> [id\|all]` | — | Retire le cooldown d'un groupe, ou tous sans id. | `shcooldowns.admin.reset` |
 
 Sans argument, ou avec une sous-commande inconnue, une ligne d'usage ne liste que les sous-commandes permises à l'expéditeur. Les trois sous-commandes marchent depuis la console.
 

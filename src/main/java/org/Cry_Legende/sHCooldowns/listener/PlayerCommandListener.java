@@ -5,7 +5,6 @@ import org.Cry_Legende.sHCooldowns.config.ConfigManager;
 import org.Cry_Legende.sHCooldowns.config.CooldownEntry;
 import org.Cry_Legende.sHCooldowns.config.Regles;
 import org.Cry_Legende.sHCooldowns.manager.CooldownManager;
-import org.Cry_Legende.sHCooldowns.network.NetworkCooldowns;
 import org.Cry_Legende.sHCooldowns.util.FormatUtil;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -73,14 +72,6 @@ public class PlayerCommandListener implements Listener {
         }
 
         UUID playerUUID = player.getUniqueId();
-
-        // Mode réseau : ses cooldowns de la base ne sont pas encore chargés, on ne le laisse pas passer devant
-        NetworkCooldowns network = plugin.getNetwork();
-        if (network != null && network.isLoading(playerUUID)) {
-            player.sendMessage(plugin.getMessage("reseau-chargement"));
-            event.setCancelled(true);
-            return;
-        }
 
         // Pose le cooldown, ou donne le temps restant s'il court déjà : une seule opération, sans trou entre les deux
         long remainingMillis = cooldownManager.tryAcquire(playerUUID, activeEntry.getIdLower(), activeEntry.getCooldownMillis());

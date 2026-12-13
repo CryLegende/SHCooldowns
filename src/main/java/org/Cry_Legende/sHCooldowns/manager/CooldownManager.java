@@ -27,45 +27,11 @@ public class CooldownManager {
     private final Logger log;
     // Stocke les cooldowns actifs : UUID Joueur -> Map<Cooldown ID, Timestamp Fin Cooldown>
     private final Map<UUID, Map<String, Long>> activeCooldowns = new ConcurrentHashMap<>();
-    // Un cooldown posé, fusionné ou retiré depuis la dernière écriture de cooldowns_data.yml
+    // Un cooldown posé ou retiré depuis la dernière écriture de cooldowns_data.yml
     private volatile boolean dirty;
-    // Mode réseau : prévenu de chaque cooldown posé pour l'écrire en base. Nul sur un serveur seul.
-    private volatile Sink sink;
-
-    /** Reçoit chaque cooldown posé (mode réseau). Ne doit jamais bloquer : appelé depuis le fil qui traite la commande. */
-    public interface Sink {
-        void onSet(UUID playerUUID, String cooldownId, long expiryTime);
-
-        /** Un cooldown (ou tous si cooldownId est nul) a été retiré par un administrateur. */
-        default void onClear(UUID playerUUID, String cooldownId) {
-        }
-    }
 
     public CooldownManager(Logger log) {
         this.log = log;
-    }
-
-    public void setSink(Sink sink) {
-        this.sink = sink;
-    }
-
-    /**
-     * Ajoute des cooldowns venus d'un autre serveur : pour chaque identifiant, l'échéance la plus tardive est gardée.
-     *
-     * @param cooldowns identifiant -> échéance
-     */
-    public void merge(UUID playerUUID, Map<String, Long> cooldowns) {
-        long now = System.currentTimeMillis();
-        for (Map.Entry<String, Long> entry : cooldowns.entrySet()) {
-            if (entry.getValue() <= now) continue;
-            String idLower = entry.getKey().toLowerCase(Locale.ROOT);
-            activeCooldowns.compute(playerUUID, (k, map) -> {
-                if (map == null) map = new ConcurrentHashMap<>();
-                map.merge(idLower, entry.getValue(), Math::max);
-                return map;
-            });
-            dirty = true;
-        }
     }
 
     /**
@@ -96,8 +62,6 @@ public class CooldownManager {
             return remaining[0];
         }
         dirty = true;
-        Sink network = sink;
-        if (network != null) network.onSet(playerUUID, idLower, expiry[0]);
         return 0L;
     }
 
@@ -121,9 +85,6 @@ public class CooldownManager {
             return map;
         });
         dirty = true;
-
-        Sink network = sink;
-        if (network != null) network.onSet(playerUUID, idLower, expiryTime);
     }
 
     /** Cooldowns actifs d'un joueur (id -> échéance), triés par id. */
@@ -142,8 +103,7 @@ public class CooldownManager {
     }
 
     /**
-     * Retire le cooldown d'un groupe (ou tous ceux du joueur si cooldownId est nul), en mémoire et, en mode réseau,
-     * en base.
+     * Retire le cooldown d'un groupe (ou tous ceux du joueur si cooldownId est nul), en mémoire.
      *
      * @return le nombre de cooldowns actifs retirés
      */
@@ -163,8 +123,6 @@ public class CooldownManager {
             return map.isEmpty() ? null : map;
         });
         dirty = true;
-        Sink network = sink;
-        if (network != null) network.onClear(playerUUID, idLower);
         return removed[0];
     }
 

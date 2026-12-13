@@ -2,14 +2,12 @@
 # SHCooldowns
 #
 # Plugin : cooldowns partagés par groupe de commandes, durée selon la permission, alias de commandes et placeholders.
-# Avec SHNetwork, un cooldown pris sur un serveur bloque aussi la commande sur les autres (voir la section 'reseau'
-# en bas du fichier).
 #
 # Commande (alias : aucun) :
 #   /shcooldowns reload                 Relit ce fichier et messages.yml. Un fichier illisible ne change rien. Les
-#                                       cooldowns en cours sont conservés ; les clés de 'reseau' demandent un redémarrage.
+#                                       cooldowns en cours sont conservés.
 #   /shcooldowns info <joueur>          Cooldowns actifs d'un joueur (joueur connecté ou UUID) et temps restant.
-#   /shcooldowns reset <joueur> [id|all]  Retire le cooldown d'un groupe, ou tous sans id (en mode réseau, aussi en base).
+#   /shcooldowns reset <joueur> [id|all]  Retire le cooldown d'un groupe, ou tous sans id.
 #
 # Permissions :
 #   shcooldowns.admin                 Toutes les sous-commandes (par défaut : op).
@@ -30,7 +28,7 @@
 #   '/pw *': '/is warps'  '*' après un espace : /pw et /pw avec n'importe quels arguments (jamais /pweather), cible seule.
 #   '/pw*': '/is warps'   '*' collé : toute commande qui commence par /pw.
 #
-# Les messages de /shcooldowns et du mode réseau sont dans 'messages.yml'.
+# Les messages de /shcooldowns sont dans 'messages.yml'.
 # ======================================================================== #
 
 # Configuration for SHCooldowns
@@ -81,19 +79,3 @@ placeholder_ready_message: "Prêt"
 
 # Intervalle, en secondes, d'écriture des cooldowns en cours dans cooldowns_data.yml (minimum 5, rien n'est écrit sans changement).
 sauvegarde-secondes: 60
-
-# Mode réseau. Actif seulement si SHNetwork est installé et 'actif' vaut true : les cooldowns sont alors écrits
-# dans la base partagée (table shcooldowns : uuid, id, expiry) et relus à l'arrivée du joueur sur un serveur.
-# Sans SHNetwork, rien de ceci n'est utilisé. Demande un redémarrage.
-reseau:
-  actif: true
-  # Durée maximale, en secondes, pendant laquelle on attend que l'autre serveur ait fini de sauvegarder
-  # le joueur avant de relire ses cooldowns
-  attente-max-secondes: 10
-  base-de-donnees:
-    url: "jdbc:mariadb://127.0.0.1:3306/minecraft"
-    utilisateur: minecraft
-    mot-de-passe: CHANGE_ME
-    # Délai maximal de connexion et de réponse de la base, en millisecondes. Une base qui ne répond pas
-    # laisse le joueur utiliser ses commandes avec les cooldowns de ce serveur.
-    delai-ms: 3000

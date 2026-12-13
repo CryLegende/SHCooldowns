@@ -75,27 +75,6 @@ class CooldownManagerTest {
     }
 
     @Test
-    void sinkRecoitLesPosesEtLesRetraits() {
-        List<String> evenements = new ArrayList<>();
-        manager.setSink(new CooldownManager.Sink() {
-            @Override
-            public void onSet(UUID playerUUID, String cooldownId, long expiryTime) {
-                evenements.add("pose " + cooldownId);
-            }
-
-            @Override
-            public void onClear(UUID playerUUID, String cooldownId) {
-                evenements.add("retrait " + cooldownId);
-            }
-        });
-        UUID joueur = UUID.randomUUID();
-        manager.tryAcquire(joueur, "Repair", 60_000);
-        manager.tryAcquire(joueur, "Repair", 60_000); // refusé : rien en base
-        manager.clear(joueur, "REPAIR");
-        assertEquals(List.of("pose repair", "retrait repair"), evenements);
-    }
-
-    @Test
     void sauvegardeAtomiqueEtRelecture(@TempDir File dossier) throws Exception {
         File fichier = new File(dossier, "cooldowns_data.yml");
         UUID a = UUID.randomUUID();
@@ -140,15 +119,5 @@ class CooldownManagerTest {
         UUID a = UUID.fromString("007256b3-0ede-3bd8-9edd-a4ddd3a03a65");
         assertEquals(List.of("repair", "repair_all"), List.copyOf(manager.getActive(a).keySet()));
         assertTrue(manager.getActive(UUID.fromString("701ae3bb-a2f8-3fa4-84f0-85b01c1e9341")).isEmpty());
-    }
-
-    @Test
-    void fusionGardeLEcheanceLaPlusTardive() {
-        UUID a = UUID.randomUUID();
-        long dans1h = System.currentTimeMillis() + 3_600_000L;
-        manager.merge(a, Map.of("Repair", dans1h));
-        manager.merge(a, Map.of("repair", dans1h - 1000, "vieux", 1L));
-        assertEquals(dans1h, manager.getActive(a).get("repair"));
-        assertFalse(manager.getActive(a).containsKey("vieux"));
     }
 }

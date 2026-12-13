@@ -1,9 +1,5 @@
 # Messages de SHCooldowns affichés aux joueurs. Couleurs avec &.
 
-# Mode réseau (SHNetwork) : commande soumise à un cooldown utilisée pendant que les cooldowns du joueur
-# sont relus en base, juste après son arrivée sur le serveur.
-reseau-chargement: "&7&l« &e&lSH &8&l» &7Tes &edélais de commandes &7sont en cours de chargement, réessaie dans un instant."
-
 # Unités du temps restant (%time% des messages et du placeholder) : jours, heures, minutes, secondes.
 duree-jours: "j"
 duree-heures: "h"
@@ -27,5 +23,4 @@ info-entry: "&8• &f%id% &7: encore &6%time%"
 reset-ok: "&7&l« &a&lSH &8&l» &6%count% &7cooldown(s) retiré(s) pour &b%player%&7."
 reset-none: "&7&l« &e&lSH &8&l» &b%player% &7n'avait aucun cooldown à retirer."
 reload-ok: "&7&l« &a&lSH &8&l» &7Configuration &arechargée &7: &a%groups% &7groupe(s), &a%aliases% &7alias."
-reload-network: "&8• &7Les clés de &6reseau &7demandent un redémarrage."
 reload-error: "&7&l« &c&lSH &8&l» &7Rechargement annulé, &crien n'a été changé&7. Fichier &c%file%&7 : &c%error%"

@@ -4,15 +4,10 @@ import org.Cry_Legende.sHCooldowns.command.AdminCommand;
 import org.Cry_Legende.sHCooldowns.config.ConfigManager;
 import org.Cry_Legende.sHCooldowns.listener.PlayerCommandListener;
 import org.Cry_Legende.sHCooldowns.manager.CooldownManager;
-import org.Cry_Legende.sHCooldowns.network.CooldownDatabase;
-import org.Cry_Legende.sHCooldowns.network.NetworkCooldowns;
-import org.Cry_Legende.sHCooldowns.network.NetworkLink;
-import org.Cry_Legende.sHCooldowns.network.ShNetworkLink;
 import org.Cry_Legende.sHCooldowns.placeholder.CooldownPlaceholder;
 import org.Cry_Legende.sHCooldowns.util.FormatUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.InvalidConfigurationException;
-import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.permissions.Permission;
 import org.bukkit.plugin.PluginManager;
@@ -22,7 +17,6 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -35,8 +29,6 @@ public final class SHCooldowns extends JavaPlugin {
     private CooldownManager cooldownManager;
     private CooldownPlaceholder cooldownPlaceholder;
     private File cooldownsDataFile;
-    // Non nul seulement avec SHNetwork : les cooldowns passent aussi par la base partagée
-    private volatile NetworkCooldowns network;
     private volatile YamlConfiguration messages;
 
     @Override
@@ -59,11 +51,10 @@ public final class SHCooldowns extends JavaPlugin {
         // Initialiser les managers
         cooldownManager = new CooldownManager(getLogger());
         cooldownManager.loadCooldowns(cooldownsDataFile); // Charger les cooldowns persistants
-        enableNetwork();
 
         // Purge des cooldowns expirés et écriture de ceux qui ont changé (un arrêt brutal ne perd que les dernières secondes).
         // Réveil toutes les 5 s, travail à l'intervalle de config.yml : un rechargement le prend en compte.
-        long[] last = {System.nanoTime(), System.nanoTime()};
+        long[] last = {System.nanoTime()};
         getServer().getAsyncScheduler().runAtFixedRate(this, task -> {
             long now = System.nanoTime();
             long interval = TimeUnit.SECONDS.toNanos(Math.max(5, configManager.getConfig().getLong("sauvegarde-secondes", 60)));
@@ -73,11 +64,6 @@ public final class SHCooldowns extends JavaPlugin {
                 if (cooldownManager.isDirty()) {
                     cooldownManager.saveCooldowns(cooldownsDataFile, true);
                 }
-            }
-            NetworkCooldowns net = network;
-            if (net != null && now - last[1] >= TimeUnit.MINUTES.toNanos(5)) {
-                last[1] = now;
-                net.purge();
             }
         }, 5, 5, TimeUnit.SECONDS);
 
@@ -111,9 +97,6 @@ public final class SHCooldowns extends JavaPlugin {
         if (cooldownManager != null) {
             cooldownManager.saveCooldowns(cooldownsDataFile);
         }
-        if (network != null) {
-            network.stop();
-        }
 
         // Désenregistrer l'expansion PAPI si elle a été enregistrée
         if (cooldownPlaceholder != null && cooldownPlaceholder.isRegistered()) { // PAPI > 2.9.0
@@ -133,34 +116,6 @@ public final class SHCooldowns extends JavaPlugin {
             if (pm.getPermission(permission.getName()) == null) {
                 pm.addPermission(permission);
             }
-        }
-    }
-
-    /**
-     * Passe en mode réseau si SHNetwork est installé et 'reseau.actif' est vrai. Les classes qui touchent à SHNetwork
-     * ne sont chargées qu'ici : sans lui, le plugin se comporte exactement comme avant.
-     */
-    private void enableNetwork() {
-        FileConfiguration config = configManager.getConfig();
-        if (!config.getBoolean("reseau.actif", true)) return;
-        if (!Bukkit.getPluginManager().isPluginEnabled("SHNetwork")) return;
-        CooldownDatabase db = null;
-        try {
-            NetworkLink link = ShNetworkLink.open();
-            db = new CooldownDatabase(
-                config.getString("reseau.base-de-donnees.url"),
-                config.getString("reseau.base-de-donnees.utilisateur"),
-                config.getString("reseau.base-de-donnees.mot-de-passe"),
-                Math.max(250, config.getInt("reseau.base-de-donnees.delai-ms", 3000)));
-            db.createTable();
-            Duration wait = Duration.ofSeconds(Math.max(1, config.getInt("reseau.attente-max-secondes", 10)));
-            NetworkCooldowns net = new NetworkCooldowns(this, cooldownManager, db, link, wait);
-            net.start();
-            network = net;
-            getLogger().info("SHNetwork détecté : les cooldowns sont partagés entre les serveurs (base partagée).");
-        } catch (Exception | LinkageError e) {
-            if (db != null) db.close();
-            getLogger().log(Level.SEVERE, "SHNetwork présent mais inutilisable, cooldowns locaux à ce serveur : " + e);
         }
     }
 
@@ -191,7 +146,7 @@ public final class SHCooldowns extends JavaPlugin {
 
     /**
      * Relit config.yml et messages.yml. Les deux sont d'abord lus à part : si l'un est illisible, rien ne change.
-     * Les cooldowns en cours (cooldowns_data.yml, base) ne sont pas touchés ; les clés de 'reseau' demandent un redémarrage.
+     * Les cooldowns en cours (cooldowns_data.yml, base) ne sont pas touchés.
      *
      * @return une entrée « fichier\nerreur » par fichier illisible, vide si tout a été rechargé
      */
@@ -236,11 +191,6 @@ public final class SHCooldowns extends JavaPlugin {
             text = text.replace(placeholders[i], placeholders[i + 1]);
         }
         return FormatUtil.colorize(text);
-    }
-
-    /** Mode réseau actif, ou null sur un serveur seul. */
-    public NetworkCooldowns getNetwork() {
-        return network;
     }
 
     // Getters si nécessaire

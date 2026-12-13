@@ -70,7 +70,6 @@ public class AdminCommand implements TabExecutor {
         }
         sender.sendMessage(plugin.getMessage("reload-ok", "%groups%", String.valueOf(plugin.getConfigManager().getGroupCount()),
             "%aliases%", String.valueOf(plugin.getConfigManager().getAliasCount())));
-        sender.sendMessage(plugin.getMessage("reload-network"));
     }
 
     /** Joueur visé : un joueur en ligne par son nom, ou n'importe quel joueur par son UUID (jamais de recherche Mojang). */
