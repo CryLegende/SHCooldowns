@@ -146,7 +146,7 @@ public final class SHCooldowns extends JavaPlugin {
 
     /**
      * Relit config.yml et messages.yml. Les deux sont d'abord lus à part : si l'un est illisible, rien ne change.
-     * Les cooldowns en cours (cooldowns_data.yml, base) ne sont pas touchés.
+     * Les cooldowns en cours (cooldowns_data.yml) ne sont pas touchés.
      *
      * @return une entrée « fichier\nerreur » par fichier illisible, vide si tout a été rechargé
      */

@@ -9,7 +9,7 @@ import java.util.Locale;
  */
 public final class CooldownEntry {
     private final String id; // ID unique du groupe (ex: "repair", "repair_all"), casse du fichier
-    private final String idLower; // clé des cooldowns en mémoire, en base et dans cooldowns_data.yml
+    private final String idLower; // clé des cooldowns en mémoire et dans cooldowns_data.yml
     private final String specificPermission; // Permission pour CETTE entrée (null si c'est la défaut)
     private final String bypassPermission; // shcooldowns.bypass.<id>, construit une fois
     private final long cooldownMillis;
