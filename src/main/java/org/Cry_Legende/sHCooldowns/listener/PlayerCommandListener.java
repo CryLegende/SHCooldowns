@@ -92,9 +92,11 @@ public class PlayerCommandListener implements Listener {
      * seconde main comprises) n'a changé, le délai posé est retiré et le joueur lit pourquoi.
      */
     private void refundIfUnchanged(Player player, String cooldownId) {
-        ItemStack[] before = copy(player.getInventory().getContents());
+        // les mêmes cases, copiées puis suivies : un objet réparé puis échangé contre son jumeau dans le même tick se voit
+        ItemStack[] live = player.getInventory().getContents();
+        ItemStack[] before = copy(live);
         player.getScheduler().run(plugin, task -> {
-            if (Arrays.equals(before, player.getInventory().getContents())) {
+            if (Arrays.equals(before, live) && Arrays.equals(before, player.getInventory().getContents())) {
                 cooldownManager.clear(player.getUniqueId(), cooldownId);
                 String message = plugin.getMessage("delai-non-lance");
                 if (!message.isEmpty()) {
