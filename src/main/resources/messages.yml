@@ -9,6 +9,9 @@ duree-secondes: "s"
 # Placeholder %shcooldowns_time_<id>% écrit sans id de groupe.
 placeholder-id-manquant: "ID Cooldown manquant"
 
+# Commande d'un groupe « only_if_inventory_changes » qui n'a rien changé à l'inventaire : son délai n'est pas lancé.
+delai-non-lance: "&7&l« &e&lSH &8&l» &7Rien n'a changé dans votre inventaire : le &edélai &7ne démarre pas."
+
 # Commande /shcooldowns
 # Variables : %subcommands% (sous-commandes permises, séparées par |), %player%, %id%, %time%, %count%,
 # %groups% et %aliases% (reload), %file% et %error% (fichier illisible).

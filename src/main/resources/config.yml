@@ -23,6 +23,8 @@
 # cooldown_message : message envoyé pendant un cooldown (%time%). no_permission_message : refus de /shcooldowns.
 # sauvegarde-secondes : intervalle d'écriture des cooldowns en cours dans cooldowns_data.yml (rien n'est écrit sans changement).
 # cooldowns.<id>.default / .<palier> : cooldown (durée 24h, 30m, 10s...), shared_commands, permission du palier.
+# cooldowns.<id>.only_if_inventory_changes : true = le délai ne compte que si la commande a changé quelque chose dans
+# l'inventaire (un /fix sans rien à réparer ne fait pas attendre). Lu au tick qui suit la commande.
 # aliases : remplace la commande tapée par la cible avant son exécution. Les arguments tapés suivent la cible, avec leur casse.
 #   '/ci': '/trash'     /ci Nom devient /trash Nom.
 #   '/pw *': '/is warps'  '*' après un espace : /pw et /pw avec n'importe quels arguments (jamais /pweather), cible seule.
@@ -39,6 +41,7 @@ no_permission_message: "§7§l« §f§lSH §8§l» §fCommande inconnue, essayez
 cooldowns:
   # ID unique pour le groupe de cooldown (sera utilisé pour PAPI et permissions bypass)
   repair:
+    only_if_inventory_changes: true
     # Cooldown appliqué si aucune entrée avec permission correspondante n'est trouvée ou si le joueur n'a pas la permission spécifiée
     default:
       cooldown: 1h # 1 heure
@@ -57,6 +60,7 @@ cooldowns:
     #     - /fix hand
     #     - /efix hand
   repair_all:
+    only_if_inventory_changes: true
     default:
       cooldown: 6h # 6 heures
       shared_commands:

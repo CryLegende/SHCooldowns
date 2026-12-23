@@ -14,9 +14,12 @@ public final class CooldownEntry {
     private final String bypassPermission; // shcooldowns.bypass.<id>, construit une fois
     private final long cooldownMillis;
     private final List<String> sharedCommandPatterns; // motifs normalisés (ex: "/repair", "/erepair *")
+    private final boolean onlyIfInventoryChanges; // le délai est rendu si la commande n'a rien changé
     private final int rank; // ordre de choix : paliers à permission d'abord, puis durée croissante, puis ordre du fichier
 
-    CooldownEntry(String id, String specificPermission, long cooldownMillis, List<String> sharedCommandPatterns, int rank) {
+    CooldownEntry(String id, String specificPermission, long cooldownMillis, List<String> sharedCommandPatterns,
+                  boolean onlyIfInventoryChanges, int rank) {
+        this.onlyIfInventoryChanges = onlyIfInventoryChanges;
         this.id = id;
         this.idLower = id.toLowerCase(Locale.ROOT);
         this.specificPermission = specificPermission;
@@ -49,6 +52,11 @@ public final class CooldownEntry {
 
     public List<String> getSharedCommandPatterns() {
         return sharedCommandPatterns;
+    }
+
+    /** Vrai : le délai ne compte que si la commande a changé l'inventaire. */
+    public boolean onlyIfInventoryChanges() {
+        return onlyIfInventoryChanges;
     }
 
     int rank() {

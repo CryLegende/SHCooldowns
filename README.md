@@ -48,6 +48,8 @@ Sans argument, ou avec une sous-commande inconnue, une ligne d'usage ne liste qu
 
 Un cooldown est posé à la première commande d'un groupe (`shared_commands`) ; tant qu'il court, toute commande du groupe est refusée avec le temps restant. La règle appliquée est la première qui correspond au joueur : les paliers à `permission` d'abord, puis la durée la plus courte. La pose et le refus sont une seule opération : deux commandes simultanées du même joueur ne passent pas toutes les deux.
 
+Un groupe marqué `only_if_inventory_changes: true` ne compte que si la commande a changé l'inventaire (armure et seconde main comprises), comparé au tick suivant : un `/fix` qui n'a rien à réparer rend le délai et le joueur lit `delai-non-lance`.
+
 Les cooldowns en cours sont écrits dans `cooldowns_data.yml` toutes les `sauvegarde-secondes` secondes quand ils ont changé, par remplacement du fichier (un arrêt brutal pendant l'écriture laisse l'ancien intact), et à l'arrêt du plugin.
 
 ## Alias de commandes

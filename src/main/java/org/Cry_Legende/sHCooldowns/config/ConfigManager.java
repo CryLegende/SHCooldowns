@@ -97,7 +97,7 @@ public class ConfigManager {
     /** Lit les sections cooldowns et aliases et en fait des règles indexées. */
     static Regles lire(FileConfiguration config, Logger log) {
         // Une entrée avant tri : le rang final dépend de toutes les autres
-        record Brouillon(String groupe, String permission, long millis, List<String> motifs) {
+        record Brouillon(String groupe, String permission, long millis, List<String> motifs, boolean siChange) {
         }
         List<Brouillon> brouillons = new ArrayList<>();
 
@@ -141,7 +141,8 @@ public class ConfigManager {
                         log.warning("Après normalisation, aucune 'shared_commands' valide pour '" + groupId + "." + entryKey + "'. Cette entrée sera ignorée.");
                         continue;
                     }
-                    brouillons.add(new Brouillon(groupId, permission, cooldownMillis, motifs));
+                    brouillons.add(new Brouillon(groupId, permission, cooldownMillis, motifs,
+                        groupSection.getBoolean("only_if_inventory_changes")));
                 }
             }
         } else {
@@ -155,7 +156,7 @@ public class ConfigManager {
         List<CooldownEntry> regles = new ArrayList<>(brouillons.size());
         for (int rang = 0; rang < brouillons.size(); rang++) {
             Brouillon b = brouillons.get(rang);
-            regles.add(new CooldownEntry(b.groupe(), b.permission(), b.millis(), b.motifs(), rang));
+            regles.add(new CooldownEntry(b.groupe(), b.permission(), b.millis(), b.motifs(), b.siChange(), rang));
         }
 
         Map<String, String> aliasSimples = new LinkedHashMap<>();

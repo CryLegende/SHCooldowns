@@ -11,7 +11,9 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.inventory.ItemStack;
 
+import java.util.Arrays;
 import java.util.UUID;
 
 /**
@@ -80,6 +82,33 @@ public class PlayerCommandListener implements Listener {
             String formattedTime = FormatUtil.formatDuration(remainingMillis);
             player.sendMessage(FormatUtil.colorize(configManager.getCooldownMessage().replace("%time%", formattedTime)));
             event.setCancelled(true); // Annule l'exécution de la commande
+        } else if (activeEntry.onlyIfInventoryChanges()) {
+            refundIfUnchanged(player, activeEntry.getIdLower());
         }
+    }
+
+    /**
+     * La commande s'exécute juste après cet évènement : au tick suivant, si aucune case de l'inventaire (armure et
+     * seconde main comprises) n'a changé, le délai posé est retiré et le joueur lit pourquoi.
+     */
+    private void refundIfUnchanged(Player player, String cooldownId) {
+        ItemStack[] before = copy(player.getInventory().getContents());
+        player.getScheduler().run(plugin, task -> {
+            if (Arrays.equals(before, player.getInventory().getContents())) {
+                cooldownManager.clear(player.getUniqueId(), cooldownId);
+                String message = plugin.getMessage("delai-non-lance");
+                if (!message.isEmpty()) {
+                    player.sendMessage(message);
+                }
+            }
+        }, null);
+    }
+
+    private static ItemStack[] copy(ItemStack[] contents) {
+        ItemStack[] copy = new ItemStack[contents.length];
+        for (int i = 0; i < contents.length; i++) {
+            copy[i] = contents[i] == null ? null : contents[i].clone();
+        }
+        return copy;
     }
 }
