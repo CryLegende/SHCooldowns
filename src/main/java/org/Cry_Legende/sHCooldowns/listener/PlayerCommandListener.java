@@ -15,7 +15,7 @@ import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import java.util.UUID;
 
 /**
- * Alias puis cooldowns, sur chaque commande d'un joueur. Appelé depuis n'importe quel fil de jeu : tout ce qui est lu
+ * Alias (avant tout le monde) puis cooldowns (après les refus des autres plugins), sur chaque commande d'un joueur. Appelé depuis n'importe quel fil de jeu : tout ce qui est lu
  * ici est un instantané immuable ({@link Regles}) ou une structure concurrente ({@link CooldownManager}).
  */
 public class PlayerCommandListener implements Listener {
@@ -32,19 +32,20 @@ public class PlayerCommandListener implements Listener {
 
     // LOWEST : les alias doivent être posés avant tout autre traitement de la commande
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
-    public void onPlayerCommandPreprocess(PlayerCommandPreprocessEvent event) {
-        Regles regles = configManager.regles(); // une seule lecture : alias et règles d'une même configuration
-        String commandLine = event.getMessage(); // Ex: "/erepair hand"
-
-        // --- 1. Résolution d'Alias ---
-        String targetCommand = regles.resoudreAlias(commandLine);
+    public void onAlias(PlayerCommandPreprocessEvent event) {
+        String targetCommand = configManager.regles().resoudreAlias(event.getMessage()); // Ex: "/erepair hand"
         if (targetCommand != null) {
             event.setMessage(targetCommand); // Modifie la commande qui sera exécutée
-            commandLine = targetCommand; // Utilise la commande cible pour les vérifications de cooldown
         }
+    }
 
-        // --- 2. Cooldowns, sur la commande finale après alias ---
-        CooldownEntry[] potentialEntries = regles.reglesPour(commandLine);
+    // HIGHEST : une commande refusée par un autre plugin (grade manquant, combat, parcours…) ne lance aucun délai
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onPlayerCommandPreprocess(PlayerCommandPreprocessEvent event) {
+        Regles regles = configManager.regles(); // une seule lecture : toutes les règles d'une même configuration
+
+        // Cooldowns, sur la commande finale après alias
+        CooldownEntry[] potentialEntries = regles.reglesPour(event.getMessage());
         if (potentialEntries.length == 0) {
             return; // Aucune règle de cooldown pour cette commande
         }

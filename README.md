@@ -14,7 +14,7 @@
 
 ## Présentation
 
-Cooldowns sur des groupes de commandes, durée selon la permission, avec bypass et placeholders.
+Cooldowns sur des groupes de commandes, durée selon la permission, avec bypass et placeholders. Une commande refusée par un autre plugin (grade manquant, combat) ne lance aucun délai.
 
 Utilisé sur : **Opale**.
 
