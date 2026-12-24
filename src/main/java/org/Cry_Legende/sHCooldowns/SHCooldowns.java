@@ -6,6 +6,7 @@ import org.Cry_Legende.sHCooldowns.listener.PlayerCommandListener;
 import org.Cry_Legende.sHCooldowns.manager.CooldownManager;
 import org.Cry_Legende.sHCooldowns.placeholder.CooldownPlaceholder;
 import org.Cry_Legende.sHCooldowns.util.FormatUtil;
+import org.Cry_Legende.socle.FichierConfig;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;

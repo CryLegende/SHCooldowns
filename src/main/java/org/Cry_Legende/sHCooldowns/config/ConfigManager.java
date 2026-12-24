@@ -1,6 +1,6 @@
 package org.Cry_Legende.sHCooldowns.config;
 
-import org.Cry_Legende.sHCooldowns.FichierConfig;
+import org.Cry_Legende.socle.FichierConfig;
 import org.Cry_Legende.sHCooldowns.SHCooldowns;
 import org.Cry_Legende.sHCooldowns.util.TimeUtil;
 import org.bukkit.configuration.ConfigurationSection;
