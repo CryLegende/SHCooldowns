@@ -99,8 +99,7 @@ class ReglesTest {
     }
 
     // ---------------------------------------------------------------------------------------------------------
-    // Oracle : l'ancien parcours de tous les alias, avec les trois corrections voulues (arguments gardés tels que
-    // tapés, joker « x * » limité au mot, cible telle qu'écrite).
+    // Oracle : le parcours de tous les alias et de toutes les règles, écrit le plus simplement possible.
     // ---------------------------------------------------------------------------------------------------------
 
     private static String oracleAlias(String ligne) {
@@ -124,28 +123,33 @@ class ReglesTest {
         return null;
     }
 
-    /** Ancien CooldownEntry.matches. */
-    private static boolean oracleMatches(List<String> motifs, String commande) {
-        String c = commande.toLowerCase(Locale.ROOT).trim();
+    /** La commande sans son espace de noms, en minuscules, avec des espaces simples. */
+    private static String oracleCommande(String ligne) {
+        String c = ligne.toLowerCase(Locale.ROOT).trim().replaceAll(" +", " ");
         if (!c.startsWith("/")) c = "/" + c;
-        for (String motif : motifs) {
-            String p = motif.toLowerCase(Locale.ROOT).trim();
-            if (p.endsWith(" *")) {
-                String prefixe = p.substring(0, p.length() - 2);
-                if (c.equals(prefixe) || c.startsWith(prefixe + " ")) return true;
-            } else if (c.equals(p)) {
-                return true;
-            }
-        }
-        return false;
+        return c.replaceFirst("^/[^ :]+:", "/");
     }
 
-    private static List<CooldownEntry> oracleRegles(String commande, List<CooldownEntry> toutes) {
+    /** 0 : aucun motif ne vise cette commande ; 2 : la commande entière ou « x * » ; 1 : « x » suivi d'arguments. */
+    private static int oracleVise(List<String> motifs, String commande) {
+        int vise = 0;
+        for (String motif : motifs) {
+            boolean joker = motif.endsWith(" *");
+            String p = joker ? motif.substring(0, motif.length() - 2) : motif;
+            if (commande.equals(p) || joker && commande.startsWith(p + " ")) return 2;
+            if (commande.startsWith(p + " ")) vise = 1;
+        }
+        return vise;
+    }
+
+    private static List<CooldownEntry> oracleRegles(String ligne, List<CooldownEntry> toutes) {
+        String commande = oracleCommande(ligne);
         List<CooldownEntry> trouvees = new ArrayList<>();
         for (CooldownEntry e : toutes) {
-            if (oracleMatches(e.getSharedCommandPatterns(), commande)) trouvees.add(e);
+            if (oracleVise(e.getSharedCommandPatterns(), commande) > 0) trouvees.add(e);
         }
-        trouvees.sort(Comparator.comparing((CooldownEntry e) -> e.getSpecificPermission() == null)
+        trouvees.sort(Comparator.comparing((CooldownEntry e) -> oracleVise(e.getSharedCommandPatterns(), commande) < 2)
+            .thenComparing(e -> e.getSpecificPermission() == null)
             .thenComparingLong(CooldownEntry::getCooldownMillis));
         return trouvees;
     }
@@ -246,14 +250,49 @@ class ReglesTest {
         // /fix hand : motif « fix hand » (sans « / » au fichier) du palier vip, et « /fix * »
         CooldownEntry[] hand = regles.reglesPour("/FIX Hand");
         assertEquals(List.of("repair", "repair_all"), List.of(hand[0].getId(), hand[1].getId()));
-        assertEquals(2, hand.length);
-        // /fix xyz : seulement le joker
+        // /fix xyz : le joker, plus précis, avant /fix écrit sans « * »
         CooldownEntry[] xyz = regles.reglesPour("/fix xyz");
-        assertEquals(1, xyz.length);
         assertEquals("repair_all", xyz[0].getId());
+        assertEquals("repair", xyz[1].getId());
         assertEquals(0, regles.reglesPour("/fixx").length);
-        assertEquals(0, regles.reglesPour("/kittycannon x").length);
         assertEquals("kittycannon", regles.reglesPour("/KittyCannon")[0].getId());
+    }
+
+    @Test
+    void unDelaiNeSeContournePas() {
+        for (String ligne : List.of("/kittycannon", "/KITTYCANNON", " /kittycannon ", "/kittycannon x", "/kittycannon  x y",
+            "/shtweaks:kittycannon", "/SHTweaks:KittyCannon x", "/essentials:ekittycannon a")) {
+            assertEquals("kittycannon", regles.reglesPour(ligne)[0].getId(), ligne);
+        }
+        assertEquals("repair_all", regles.reglesPour("/essentials:fix all")[0].getId());
+        assertEquals("shcooldowns.repairvip", regles.reglesPour("/essentials:fix")[0].getSpecificPermission());
+        assertEquals("casse", regles.reglesPour("/warp   Spawn")[0].getId());
+        assertEquals("casse", regles.reglesPour("/essentials:warp spawn 2")[0].getId());
+        assertEquals(0, regles.reglesPour("/warp box").length);
+        assertEquals(0, regles.reglesPour("/kittycannons").length);
+        assertEquals(0, regles.reglesPour("/mp Bob essentials:fix").length);
+    }
+
+    @Test
+    void uneRegleEcriteAvecSonEspaceDeNomsPasseAvantLaSimple() throws Exception {
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.loadFromString("""
+            cooldowns:
+              court:
+                default:
+                  cooldown: 5s
+                  shared_commands:
+                    - /essentials:fix
+              long:
+                default:
+                  cooldown: 1h
+                  shared_commands:
+                    - /fix
+            """);
+        Regles lues = ConfigManager.lire(yaml, Logger.getAnonymousLogger());
+        assertEquals("court", lues.reglesPour("/essentials:fix")[0].getId());
+        assertEquals("long", lues.reglesPour("/fix")[0].getId());
+        assertEquals("long", lues.reglesPour("/autre:fix hand")[0].getId());
     }
 
     @Test
@@ -271,7 +310,7 @@ class ReglesTest {
     }
 
     @Test
-    void memeResultatQueLAncienParcoursSurDesCommandesTirees() {
+    void memeResultatQueLeParcoursCompletSurDesCommandesTirees() {
         String[] mots = {"/fix", "/FIX", "/is", "/Is", "/pw", "/pweather", "/mp", "/tell", "/ci", "/cix", "/erepair", "/efix",
             "/kittycannon", "/ekittycannon", "/home", "/spawn", "/warp", "/yy", "/yyz", "/superiorskyblock2:island",
             "/essentials:fix", "/msg", "/gamemode", "/vide", "/bare", "/c", "/clear"};
@@ -290,7 +329,7 @@ class ReglesTest {
                 java.util.Arrays.stream(obtenues).map(e -> e.getId() + e.getCooldownMillis()).sorted().toList(),
                 "règles de « " + ligne + " »");
             if (!attendues.isEmpty()) {
-                // la première est du même type (avec ou sans permission) et de la même durée que l'ancienne
+                // la première est du même type (avec ou sans permission) et de la même durée
                 assertEquals(attendues.get(0).getSpecificPermission() == null, obtenues[0].getSpecificPermission() == null, ligne);
                 assertEquals(attendues.get(0).getCooldownMillis(), obtenues[0].getCooldownMillis(), ligne);
             }

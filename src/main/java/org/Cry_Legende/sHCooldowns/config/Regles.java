@@ -1,14 +1,17 @@
 package org.Cry_Legende.sHCooldowns.config;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 
 /**
  * Alias et règles de cooldown de config.yml, indexés une fois à la lecture du fichier. L'objet ne change plus
@@ -23,6 +26,7 @@ public final class Regles {
     public static final Regles VIDE = new Regles(Map.of(), Map.of(), List.of(), List.of());
 
     private static final CooldownEntry[] AUCUNE = new CooldownEntry[0];
+    private static final Pattern ESPACES = Pattern.compile(" +");
 
     /**
      * Alias à joker : « /pw * » (espace avant l'étoile) vise /pw et /pw suivi d'arguments, jamais /pweather ;
@@ -197,8 +201,9 @@ public final class Regles {
     }
 
     /**
-     * Règles dont un motif correspond à la commande, dans l'ordre de choix. Un motif sans « * » doit être la
-     * commande entière ; « /fix * » correspond à /fix et à /fix suivi d'arguments. Tableau partagé : à ne pas modifier.
+     * Règles dont un motif correspond à la commande, dans l'ordre de choix : d'abord la commande entière et « /fix * » (/fix seul ou
+     * suivi d'arguments), puis les motifs plus larges, « /fix » pour /fix hand. « /essentials:fix » compte comme « /fix ». Tableau
+     * partagé : à ne pas modifier.
      *
      * @param ligne commande finale (après alias), avec son « / »
      */
@@ -210,9 +215,22 @@ public final class Regles {
         if (bas.isEmpty() || bas.charAt(0) != '/') {
             bas = "/" + bas;
         }
-        CooldownEntry[] trouvees = null;
+        if (bas.contains("  ")) {
+            bas = ESPACES.matcher(bas).replaceAll(" ");
+        }
+        CooldownEntry[] trouvees = chercher(bas);
+        int deuxPoints = bas.indexOf(':');
+        int espace = bas.indexOf(' ');
+        if (deuxPoints > 0 && (espace < 0 || deuxPoints < espace)) {
+            trouvees = ajouter(trouvees, chercher("/" + bas.substring(deuxPoints + 1)));
+        }
+        return trouvees;
+    }
+
+    private CooldownEntry[] chercher(String bas) {
+        CooldownEntry[] trouvees = AUCUNE;
         if (bas.length() <= longueurExacte) {
-            trouvees = exactes.get(bas);
+            trouvees = exactes.getOrDefault(bas, AUCUNE);
         }
         if (!prefixes.isEmpty()) {
             int fin = bas.indexOf(' ');
@@ -223,7 +241,7 @@ public final class Regles {
                 }
                 CooldownEntry[] bloc = prefixes.get(bout == bas.length() ? bas : bas.substring(0, bout));
                 if (bloc != null) {
-                    trouvees = trouvees == null ? bloc : fusionner(trouvees, bloc);
+                    trouvees = trouvees.length == 0 ? bloc : fusionner(trouvees, bloc);
                 }
                 if (fin < 0) {
                     break;
@@ -231,7 +249,21 @@ public final class Regles {
                 fin = bas.indexOf(' ', fin + 1);
             }
         }
-        return trouvees == null ? AUCUNE : trouvees;
+        // du plus précis au plus large : « /warp box » avant « /warp » pour /warp box 2
+        for (int fin = bas.lastIndexOf(' ', longueurExacte); fin > 0; fin = bas.lastIndexOf(' ', fin - 1)) {
+            trouvees = ajouter(trouvees, exactes.getOrDefault(bas.substring(0, fin), AUCUNE));
+        }
+        return trouvees;
+    }
+
+    /** Les règles de a, puis celles de b qui n'y sont pas. */
+    private static CooldownEntry[] ajouter(CooldownEntry[] a, CooldownEntry[] b) {
+        if (a.length == 0 || b.length == 0) {
+            return a.length == 0 ? b : a;
+        }
+        Set<CooldownEntry> toutes = new LinkedHashSet<>(Arrays.asList(a));
+        toutes.addAll(Arrays.asList(b));
+        return toutes.toArray(AUCUNE);
     }
 
     /** Fusionne deux blocs triés par rang, sans doublon. */
