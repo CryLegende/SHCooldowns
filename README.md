@@ -56,6 +56,8 @@ Les cooldowns en cours sont écrits dans `cooldowns_data.yml` toutes les `sauveg
 
 La section `aliases` de `config.yml` remplace une commande tapée par sa cible avant l'exécution (`/ci` devient `/trash`...). Les arguments tapés suivent la cible, avec leur casse, et l'alias le plus long qui correspond gagne. Un `*` après un espace (`/pw *`) vise la commande seule ou suivie de n'importe quels arguments, jamais une commande qui commence par les mêmes lettres (`/pweather`) ; la cible est alors utilisée telle quelle. Un `*` collé (`/pw*`) vise toute commande qui commence par ces lettres. Ces alias ne sont pas des commandes enregistrées : `/shcooldowns` n'en a aucun.
 
+Un alias qui finit par ` !` ne vaut que pour la commande tapée seule : `'/is invite !': '/shdialogs open inviter'` ouvre une fenêtre pour choisir le joueur, et `/is invite Tom` reste la commande habituelle.
+
 ## Configuration
 
 Fichiers par défaut, avec des valeurs d'exemple. Cliquez sur un fichier pour l'ouvrir :

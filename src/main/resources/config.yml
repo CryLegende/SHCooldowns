@@ -73,6 +73,7 @@ cooldowns:
         - /ekittycannon
 
 aliases:
+  # Un « ! » en fin d'alias ('/is invite !') : seulement la commande tapée sans argument, par exemple pour ouvrir une fenêtre.
   # Alias vers Cible (la commande exécutée sera la Cible)
   '/isgo': '/is go'
   '/mail read': '/mail'

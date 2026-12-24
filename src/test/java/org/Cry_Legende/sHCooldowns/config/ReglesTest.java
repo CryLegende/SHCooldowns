@@ -281,4 +281,15 @@ class ReglesTest {
         assertArrayEquals(new CooldownEntry[0], Regles.VIDE.reglesPour("/fix"));
         assertNull(Regles.VIDE.resoudreAlias("/ci"));
     }
+
+    /** « ! » : seulement la commande tapée seule ; avec un argument, l'alias ordinaire ou rien. */
+    @Test
+    void aliasSansArgument() {
+        Regles seuls = new Regles(Map.of("/is invite !", "/fenetre inviter", "/warp !", "/warps", "/warp", "/essentials:warp"), List.of(), List.of());
+        assertEquals("/fenetre inviter", seuls.resoudreAlias("/is invite"));
+        assertEquals("/fenetre inviter", seuls.resoudreAlias("/IS Invite "));
+        assertNull(seuls.resoudreAlias("/is invite Bob"));
+        assertEquals("/warps", seuls.resoudreAlias("/warp"));
+        assertEquals("/essentials:warp arene", seuls.resoudreAlias("/warp arene"));
+    }
 }

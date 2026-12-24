@@ -34,6 +34,8 @@ public final class Regles {
     }
 
     private final Map<String, String> alias;
+    /** Alias « ! » : la commande entière, sans argument. */
+    private final Map<String, String> aliasSeuls;
     private final int espacesAlias;
     private final int longueurAlias;
     private final Joker[] jokers;
@@ -52,7 +54,18 @@ public final class Regles {
      * @param regles       règles dans l'ordre de choix (paliers à permission d'abord, puis durée croissante)
      */
     Regles(Map<String, String> aliasSimples, List<String[]> jokers, List<CooldownEntry> regles) {
-        this.alias = Map.copyOf(aliasSimples);
+        // « /is invite ! » : seulement la commande tapée sans rien derrière ; « /is invite Bob » n'est pas touchée
+        Map<String, String> sansSuite = new LinkedHashMap<>();
+        Map<String, String> avecSuite = new LinkedHashMap<>();
+        aliasSimples.forEach((cle, cible) -> {
+            if (cle.endsWith(" !")) {
+                sansSuite.put(cle.substring(0, cle.length() - 2).trim(), cible);
+            } else {
+                avecSuite.put(cle, cible);
+            }
+        });
+        this.aliasSeuls = Map.copyOf(sansSuite);
+        this.alias = Map.copyOf(avecSuite);
         int espaces = 0;
         int longueur = 0;
         for (String cle : alias.keySet()) {
@@ -69,7 +82,7 @@ public final class Regles {
             liste.add(new Joker(cle.substring(0, etoile).trim(), paire[1], etoile > 0 && cle.charAt(etoile - 1) == ' '));
         }
         this.jokers = liste.toArray(new Joker[0]);
-        this.nombreAlias = alias.size() + this.jokers.length;
+        this.nombreAlias = alias.size() + aliasSeuls.size() + this.jokers.length;
 
         Map<String, List<CooldownEntry>> exactesBrut = new LinkedHashMap<>();
         Map<String, List<CooldownEntry>> prefixesBrut = new LinkedHashMap<>();
@@ -114,7 +127,8 @@ public final class Regles {
 
     /**
      * Commande remplacée par son alias, ou null s'il n'y en a pas. Un alias sans joker garde les arguments tapés,
-     * avec leur casse ; le plus long alias qui correspond gagne. Un alias à joker donne sa cible telle quelle.
+     * avec leur casse ; le plus long alias qui correspond gagne. Un alias à joker donne sa cible telle quelle. Un alias écrit
+     * avec « ! » à la fin passe avant les autres, et ne vaut que pour la commande tapée seule, sans argument.
      *
      * @param ligne commande tapée, avec son « / » (ex. « /Mp Cry Bonjour »)
      */
@@ -124,6 +138,10 @@ public final class Regles {
         }
         String tape = ligne.trim();
         String bas = tape.toLowerCase(Locale.ROOT);
+        String seule = aliasSeuls.get(bas);
+        if (seule != null) {
+            return seule;
+        }
         String cible = null;
         int espacesTrouves = 0;
         if (!alias.isEmpty()) {
