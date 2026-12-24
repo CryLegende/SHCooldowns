@@ -35,7 +35,7 @@ public class PlayerCommandListener implements Listener {
     // LOWEST : les alias doivent être posés avant tout autre traitement de la commande
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onAlias(PlayerCommandPreprocessEvent event) {
-        String targetCommand = configManager.regles().resoudreAlias(event.getMessage()); // Ex: "/erepair hand"
+        String targetCommand = configManager.regles().resoudreAlias(event.getMessage(), event.getPlayer()::hasPermission); // Ex: "/erepair hand"
         if (targetCommand != null) {
             event.setMessage(targetCommand); // Modifie la commande qui sera exécutée
         }

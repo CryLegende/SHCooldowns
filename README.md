@@ -58,6 +58,8 @@ La section `aliases` de `config.yml` remplace une commande tapée par sa cible a
 
 Un alias qui finit par ` !` ne vaut que pour la commande tapée seule : `'/is invite !': '/shdialogs open inviter'` ouvre une fenêtre pour choisir le joueur, et `/is invite Tom` reste la commande habituelle.
 
+Un alias écrit en section, avec `cible` et `sauf-permission`, ne vaut pas pour ceux qui ont cette permission : `/tp Tom` devient `/tpa Tom` pour un joueur, et reste la vraie commande pour le staff.
+
 ## Configuration
 
 Fichiers par défaut, avec des valeurs d'exemple. Cliquez sur un fichier pour l'ouvrir :

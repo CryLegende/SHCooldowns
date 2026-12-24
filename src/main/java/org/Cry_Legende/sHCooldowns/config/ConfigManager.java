@@ -161,10 +161,13 @@ public class ConfigManager {
 
         Map<String, String> aliasSimples = new LinkedHashMap<>();
         Map<String, String> aliasJokers = new LinkedHashMap<>();
+        Map<String, String> sauf = new LinkedHashMap<>();
         ConfigurationSection aliasesSection = config.getConfigurationSection("aliases");
         if (aliasesSection != null) {
             for (String alias : aliasesSection.getKeys(false)) {
-                String cible = aliasesSection.getString(alias);
+                // « '/tp': '/tpa' », ou une section : cible et sauf-permission
+                ConfigurationSection detail = aliasesSection.getConfigurationSection(alias);
+                String cible = detail == null ? aliasesSection.getString(alias) : detail.getString("cible");
                 if (cible == null || cible.isEmpty()) {
                     log.warning("Alias invalide ou cible vide pour '" + alias + "'. Ignoré.");
                     continue;
@@ -179,6 +182,12 @@ public class ConfigManager {
                     destination = "/" + destination;
                 }
                 (cle.contains("*") ? aliasJokers : aliasSimples).put(cle, destination);
+                String garde = detail == null ? "" : detail.getString("sauf-permission", "").trim();
+                if (!garde.isEmpty() && cle.contains("*")) {
+                    log.warning("Alias '" + alias + "' : sauf-permission ne vaut pas avec « * », il s'applique à tous.");
+                } else if (!garde.isEmpty()) {
+                    sauf.put(cle, garde);
+                }
             }
         } else {
             log.warning("Section 'aliases' non trouvée ou vide dans config.yml.");
@@ -187,7 +196,7 @@ public class ConfigManager {
         List<String[]> jokers = new ArrayList<>();
         aliasJokers.forEach((cle, destination) -> jokers.add(new String[]{cle, destination}));
         jokers.sort((a, b) -> Integer.compare(b[0].indexOf('*'), a[0].indexOf('*')));
-        return new Regles(aliasSimples, jokers, regles);
+        return new Regles(aliasSimples, sauf, jokers, regles);
     }
 
     /** Texte de config.yml (valeur du jar si l'option manque) ; {@code secours} seulement si le fichier était illisible. */

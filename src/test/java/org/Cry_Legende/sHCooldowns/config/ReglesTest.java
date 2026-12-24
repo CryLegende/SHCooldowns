@@ -162,6 +162,28 @@ class ReglesTest {
     // ---------------------------------------------------------------------------------------------------------
 
     @Test
+    void aliasSaufPermission() throws Exception {
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.loadFromString("""
+            aliases:
+              '/tp':
+                cible: '/tpa'
+                sauf-permission: essentials.tp
+              '/list !':
+                cible: 'joueurs'
+                sauf-permission: essentials.list
+              '/tp ici': '/home'
+            """);
+        Regles lues = ConfigManager.lire(yaml, Logger.getAnonymousLogger());
+        assertEquals("/tpa Tom", lues.resoudreAlias("/tp Tom"));
+        assertEquals("/joueurs", lues.resoudreAlias("/list"));
+        assertNull(lues.resoudreAlias("/tp Tom", "essentials.tp"::equals));
+        assertNull(lues.resoudreAlias("/list", "essentials.list"::equals));
+        assertEquals("/home", lues.resoudreAlias("/tp ici", "essentials.tp"::equals));
+        assertNull(lues.resoudreAlias("/tpx Tom"));
+    }
+
+    @Test
     void aliasGardeLesArgumentsAvecLeurCasse() {
         assertEquals("/msg Cry Bonjour A TOUS", regles.resoudreAlias("/mp Cry Bonjour A TOUS"));
         assertEquals("/msg Cry Message En MAJUSCULES", regles.resoudreAlias("/TELL Cry Message En MAJUSCULES"));
@@ -285,7 +307,7 @@ class ReglesTest {
     /** « ! » : seulement la commande tapée seule ; avec un argument, l'alias ordinaire ou rien. */
     @Test
     void aliasSansArgument() {
-        Regles seuls = new Regles(Map.of("/is invite !", "/fenetre inviter", "/warp !", "/warps", "/warp", "/essentials:warp"), List.of(), List.of());
+        Regles seuls = new Regles(Map.of("/is invite !", "/fenetre inviter", "/warp !", "/warps", "/warp", "/essentials:warp"), Map.of(), List.of(), List.of());
         assertEquals("/fenetre inviter", seuls.resoudreAlias("/is invite"));
         assertEquals("/fenetre inviter", seuls.resoudreAlias("/IS Invite "));
         assertNull(seuls.resoudreAlias("/is invite Bob"));

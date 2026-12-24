@@ -8,6 +8,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Predicate;
 
 /**
  * Alias et règles de cooldown de config.yml, indexés une fois à la lecture du fichier. L'objet ne change plus
@@ -19,7 +20,7 @@ import java.util.TreeSet;
  */
 public final class Regles {
 
-    public static final Regles VIDE = new Regles(Map.of(), List.of(), List.of());
+    public static final Regles VIDE = new Regles(Map.of(), Map.of(), List.of(), List.of());
 
     private static final CooldownEntry[] AUCUNE = new CooldownEntry[0];
 
@@ -36,6 +37,8 @@ public final class Regles {
     private final Map<String, String> alias;
     /** Alias « ! » : la commande entière, sans argument. */
     private final Map<String, String> aliasSeuls;
+    /** Clé d'un alias (avec son « ! ») → la permission qui garde la vraie commande. */
+    private final Map<String, String> sauf;
     private final int espacesAlias;
     private final int longueurAlias;
     private final Joker[] jokers;
@@ -50,10 +53,12 @@ public final class Regles {
 
     /**
      * @param aliasSimples clé (minuscules, avec « / ») → cible, sans joker
+     * @param sauf         clé d'un alias simple → permission de ceux pour qui il ne vaut pas
      * @param jokers       paires {clé normalisée contenant « * », cible}, du préfixe le plus long au plus court
      * @param regles       règles dans l'ordre de choix (paliers à permission d'abord, puis durée croissante)
      */
-    Regles(Map<String, String> aliasSimples, List<String[]> jokers, List<CooldownEntry> regles) {
+    Regles(Map<String, String> aliasSimples, Map<String, String> sauf, List<String[]> jokers, List<CooldownEntry> regles) {
+        this.sauf = Map.copyOf(sauf);
         // « /is invite ! » : seulement la commande tapée sans rien derrière ; « /is invite Bob » n'est pas touchée
         Map<String, String> sansSuite = new LinkedHashMap<>();
         Map<String, String> avecSuite = new LinkedHashMap<>();
@@ -130,16 +135,17 @@ public final class Regles {
      * avec leur casse ; le plus long alias qui correspond gagne. Un alias à joker donne sa cible telle quelle. Un alias écrit
      * avec « ! » à la fin passe avant les autres, et ne vaut que pour la commande tapée seule, sans argument.
      *
-     * @param ligne commande tapée, avec son « / » (ex. « /Mp Cry Bonjour »)
+     * @param ligne      commande tapée, avec son « / » (ex. « /Mp Cry Bonjour »)
+     * @param permission dit si le joueur a cette permission : un alias « sauf-permission » ne vaut pas pour lui
      */
-    public String resoudreAlias(String ligne) {
+    public String resoudreAlias(String ligne, Predicate<String> permission) {
         if (nombreAlias == 0) {
             return null;
         }
         String tape = ligne.trim();
         String bas = tape.toLowerCase(Locale.ROOT);
         String seule = aliasSeuls.get(bas);
-        if (seule != null) {
+        if (seule != null && vaut(bas + " !", permission)) {
             return seule;
         }
         String cible = null;
@@ -151,8 +157,9 @@ public final class Regles {
                 if (bout > longueurAlias) {
                     break;
                 }
-                String trouve = alias.get(bout == bas.length() ? bas : bas.substring(0, bout));
-                if (trouve != null) {
+                String cle = bout == bas.length() ? bas : bas.substring(0, bout);
+                String trouve = alias.get(cle);
+                if (trouve != null && vaut(cle, permission)) {
                     cible = trouve;
                     espacesTrouves = espaces;
                 }
@@ -177,6 +184,16 @@ public final class Regles {
             return joker.cible();
         }
         return null;
+    }
+
+    /** L'alias d'un joueur qui n'a aucune permission particulière. */
+    public String resoudreAlias(String ligne) {
+        return resoudreAlias(ligne, permission -> false);
+    }
+
+    private boolean vaut(String cle, Predicate<String> permission) {
+        String garde = sauf.isEmpty() ? null : sauf.get(cle);
+        return garde == null || !permission.test(garde);
     }
 
     /**

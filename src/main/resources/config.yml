@@ -29,6 +29,9 @@
 #   '/ci': '/trash'     /ci Nom devient /trash Nom.
 #   '/pw *': '/is warps'  '*' après un espace : /pw et /pw avec n'importe quels arguments (jamais /pweather), cible seule.
 #   '/pw*': '/is warps'   '*' collé : toute commande qui commence par /pw.
+#   '/tp':                Écrit ainsi, l'alias ne vaut pas pour ceux qui ont cette permission : /tp Tom devient /tpa Tom pour un
+#     cible: '/tpa'       joueur, et reste /tp Tom pour le staff.
+#     sauf-permission: essentials.tp
 #
 # Les messages de /shcooldowns sont dans 'messages.yml'.
 # ======================================================================== #
