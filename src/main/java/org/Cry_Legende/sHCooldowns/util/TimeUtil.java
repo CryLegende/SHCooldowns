@@ -8,6 +8,12 @@ public class TimeUtil {
 
     // Pattern pour extraire les nombres et les unités (j, h, m, s) - insensible à la casse
     private static final Pattern TIME_PATTERN = Pattern.compile("(\\d+)\\s*([jhdms])", Pattern.CASE_INSENSITIVE);
+    private static final Pattern WHOLE = Pattern.compile("\\s*(\\d+\\s*[jhdms]\\s*)+", Pattern.CASE_INSENSITIVE);
+
+    /** Faux si une partie du texte n'est pas une durée : « 1.5h » est lu 5 h par {@link #parseTime}, « 1h30 » une heure. */
+    public static boolean isWhole(String timeString) {
+        return WHOLE.matcher(timeString).matches();
+    }
 
     /**
      * Convertit une chaîne de temps comme "1h30m", "2j", "10s" en millisecondes.

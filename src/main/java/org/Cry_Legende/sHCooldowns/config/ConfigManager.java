@@ -1,5 +1,6 @@
 package org.Cry_Legende.sHCooldowns.config;
 
+import org.Cry_Legende.sHCooldowns.util.FormatUtil;
 import org.Cry_Legende.sHCooldowns.util.TimeUtil;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -71,6 +72,10 @@ public class ConfigManager {
                     if (cooldownMillis <= 0) {
                         log.warning("Cooldown invalide ou nul pour '" + groupId + "." + entryKey + "' : '" + cooldownString + "'. Cette entrée sera ignorée.");
                         continue;
+                    }
+                    if (!TimeUtil.isWhole(cooldownString)) {
+                        log.warning("Durée mal écrite pour '" + groupId + "." + entryKey + "' : '" + cooldownString + "' vaut "
+                            + FormatUtil.formatDuration(cooldownMillis) + ". L'écrire en nombres entiers avec leur unité, par exemple 1h30m.");
                     }
 
                     // Sans permission écrite, un palier autre que « default » prend shcooldowns.<groupe>.<palier>
