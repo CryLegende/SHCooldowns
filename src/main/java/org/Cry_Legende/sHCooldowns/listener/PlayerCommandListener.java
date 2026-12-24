@@ -15,6 +15,7 @@ import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.inventory.ItemStack;
 
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -45,6 +46,9 @@ public class PlayerCommandListener implements Listener {
     // HIGHEST : une commande refusée par un autre plugin (grade manquant, combat, parcours…) ne lance aucun délai
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerCommandPreprocess(PlayerCommandPreprocessEvent event) {
+        if (unknownToGame(event.getMessage())) {
+            return;
+        }
         Regles regles = configManager.regles(); // une seule lecture : toutes les règles d'une même configuration
 
         // Cooldowns, sur la commande finale après alias
@@ -86,6 +90,16 @@ public class PlayerCommandListener implements Listener {
         } else if (activeEntry.onlyIfInventoryChanges()) {
             refundIfUnchanged(player, activeEntry.getIdLower());
         }
+    }
+
+    /**
+     * « /FIX » n'exécute rien : le jeu ne connaît ses commandes qu'en minuscules. Elle ne lance donc aucun délai. Si un plugin la
+     * relance en minuscules, la commande repasse par ici et c'est elle qui compte.
+     */
+    static boolean unknownToGame(String line) {
+        int space = line.indexOf(' ');
+        String command = space < 0 ? line : line.substring(0, space);
+        return !command.equals(command.toLowerCase(Locale.ROOT));
     }
 
     /**
