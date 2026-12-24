@@ -5,7 +5,8 @@
 #
 # Commande (alias : aucun) :
 #   /shcooldowns reload                 Relit ce fichier et messages.yml. Un fichier illisible ne change rien. Les
-#                                       cooldowns en cours sont conservés.
+#                                       cooldowns en cours sont conservés. Au démarrage du serveur, un fichier illisible laisse la
+#                                       place à celui du jar, et la console le dit.
 #   /shcooldowns info <joueur>          Cooldowns actifs d'un joueur (joueur connecté ou UUID) et temps restant.
 #   /shcooldowns reset <joueur> [id|all]  Retire le cooldown d'un groupe, ou tous sans id.
 #
@@ -23,6 +24,8 @@
 # cooldown_message : message envoyé pendant un cooldown (%time%). no_permission_message : refus de /shcooldowns.
 # sauvegarde-secondes : intervalle d'écriture des cooldowns en cours dans cooldowns_data.yml (rien n'est écrit sans changement).
 # cooldowns.<id>.default / .<palier> : cooldown (durée 24h, 30m, 10s...), shared_commands, permission du palier.
+#   Une commande de shared_commands vaut seule ou avec des arguments, et sous la forme /plugin:commande. Quand plusieurs règles
+#   correspondent, la plus précise s'applique : pour /fix all, « /fix * » (/fix seul ou suivi d'arguments) passe avant « /fix ».
 # cooldowns.<id>.only_if_inventory_changes : true = le délai ne compte que si la commande a changé quelque chose dans
 # l'inventaire (un /fix sans rien à réparer ne fait pas attendre). Lu au tick qui suit la commande.
 # aliases : remplace la commande tapée par la cible avant son exécution. Les arguments tapés suivent la cible, avec leur casse.
@@ -36,53 +39,53 @@
 # Les messages de /shcooldowns sont dans 'messages.yml'.
 # ======================================================================== #
 
-# Configuration for SHCooldowns
-# Placeholders: %time% for remaining time
+# Commande refusée parce que son délai court encore. %time% : le temps restant.
 cooldown_message: "&7&l« &6&lSH &7&l» &7Veuillez attendre &6%time% &7avant d'utiliser cette commande à nouveau."
-no_permission_message: "§7§l« §f§lSH §8§l» §fCommande inconnue, essayez autre chose." # Ajout pour clarté
+# /shcooldowns tapée sans permission.
+no_permission_message: "&7&l« &f&lSH &8&l» &fCommande inconnue, essayez autre chose."
 
 cooldowns:
-  # ID unique pour le groupe de cooldown (sera utilisé pour PAPI et permissions bypass)
+  # Identifiant du groupe : il sert au placeholder et à la permission shcooldowns.bypass.<id>.
   repair:
     only_if_inventory_changes: true
-    # Cooldown appliqué si aucune entrée avec permission correspondante n'est trouvée ou si le joueur n'a pas la permission spécifiée
+    # Pour tous ceux qui n'ont la permission d'aucun palier.
     default:
-      cooldown: 1h # 1 heure
-      shared_commands: # Commandes partageant ce cooldown PAR DÉFAUT
-        - /fix # Commande de base, correspond aussi à /repair xyz sauf si une règle plus spécifique existe
+      cooldown: 1h
+      # Tous les noms de la même commande : un nom oublié n'aurait pas de délai.
+      shared_commands:
+        - /fix
+        - /efix
+        - /repair
+        - /erepair
+    # Un palier : ceux qui ont sa permission attendent moins.
     # vip:
-    #   cooldown: 30m # 30 minutes pour les VIPs
-    #   permission: shcooldowns.repairvip # Permission requise pour ce cooldown
-    #   shared_commands: # Commandes partageant ce cooldown VIP
-    #     - /repair
-    #     - /erepair
+    #   cooldown: 30m
+    #   permission: shcooldowns.repairvip
+    #   shared_commands:
     #     - /fix
-    #     - /efix
-    #     - /repair hand
-    #     - /erepair hand
-    #     - /fix hand
-    #     - /efix hand
   repair_all:
     only_if_inventory_changes: true
     default:
-      cooldown: 6h # 6 heures
+      cooldown: 6h
       shared_commands:
         - /fix *
+        - /efix *
+        - /repair *
+        - /erepair *
   kittycannon:
     default:
-      cooldown: 10s # 10 secondes
+      cooldown: 10s
       shared_commands:
         - /kittycannon
         - /ekittycannon
 
 aliases:
   # Un « ! » en fin d'alias ('/is invite !') : seulement la commande tapée sans argument, par exemple pour ouvrir une fenêtre.
-  # Alias vers Cible (la commande exécutée sera la Cible)
   '/isgo': '/is go'
   '/mail read': '/mail'
   '/pw *': '/is warps'
 
-# Message affiché par PAPI lorsque le joueur n'est pas en cooldown pour la commande demandée
+# Valeur de %shcooldowns_time_<id>% quand le joueur n'attend pas.
 placeholder_ready_message: "Prêt"
 
 # Intervalle, en secondes, d'écriture des cooldowns en cours dans cooldowns_data.yml (minimum 5, rien n'est écrit sans changement).

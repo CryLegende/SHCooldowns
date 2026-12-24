@@ -26,7 +26,7 @@ Utilisé sur : **Opale**.
 
 | Commande | Alias | Description | Permission |
 |---|---|---|---|
-| `/shcooldowns reload` | — | Relit `config.yml` et `messages.yml`. Un fichier illisible ne change rien ; les cooldowns en cours sont conservés. | `shcooldowns.admin.reload` |
+| `/shcooldowns reload` | — | Relit `config.yml` et `messages.yml`. Un fichier illisible ne change rien ; les cooldowns en cours sont conservés. Au démarrage du serveur, celui du jar le remplace jusqu'à sa correction. | `shcooldowns.admin.reload` |
 | `/shcooldowns info <joueur>` | — | Cooldowns actifs d'un joueur (connecté, ou par UUID) et temps restant. | `shcooldowns.admin.info` |
 | `/shcooldowns reset <joueur> [id\|all]` | — | Retire le cooldown d'un groupe, ou tous sans id. | `shcooldowns.admin.reset` |
 
@@ -46,7 +46,7 @@ Sans argument, ou avec une sous-commande inconnue, une ligne d'usage ne liste qu
 
 ## Cooldowns
 
-Un cooldown est posé à la première commande d'un groupe (`shared_commands`) ; tant qu'il court, toute commande du groupe est refusée avec le temps restant. La règle appliquée est la première qui correspond au joueur : les paliers à `permission` d'abord, puis la durée la plus courte. La pose et le refus sont une seule opération : deux commandes simultanées du même joueur ne passent pas toutes les deux.
+Un cooldown est posé à la première commande d'un groupe (`shared_commands`) ; tant qu'il court, toute commande du groupe est refusée avec le temps restant. Une commande de la liste vaut seule ou avec des arguments (`/kittycannon x`), et sous la forme `/plugin:commande` ; quand plusieurs règles correspondent, la plus précise passe d'abord (`/fix *` avant `/fix` pour `/fix all`). À précision égale, la règle appliquée est la première qui correspond au joueur : les paliers à `permission` d'abord, puis la durée la plus courte. La pose et le refus sont une seule opération : deux commandes simultanées du même joueur ne passent pas toutes les deux.
 
 Un groupe marqué `only_if_inventory_changes: true` ne compte que si la commande a changé l'inventaire (armure et seconde main comprises), comparé au tick suivant : un `/fix` qui n'a rien à réparer rend le délai et le joueur lit `delai-non-lance`.
 
