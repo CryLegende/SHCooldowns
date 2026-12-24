@@ -42,9 +42,9 @@ public class ConfigManager {
     public void apply(FileConfiguration config) {
         Regles nouvelles = lire(config, log);
         this.config = config;
-        this.cooldownMessage = config.getString("cooldown_message", "");
-        this.noPermissionMessage = config.getString("no_permission_message", "");
-        this.placeholderReadyMessage = config.getString("placeholder_ready_message", "");
+        this.cooldownMessage = config.getString("cooldown_message");
+        this.noPermissionMessage = config.getString("no_permission_message");
+        this.placeholderReadyMessage = config.getString("placeholder_ready_message");
         this.regles = nouvelles;
         log.info("Configuration chargée. " + nouvelles.groupes().size() + " groupe(s) de cooldowns et " + nouvelles.nombreAlias() + " alias chargés.");
     }
