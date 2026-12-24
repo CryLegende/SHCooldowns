@@ -6,6 +6,7 @@ import org.Cry_Legende.sHCooldowns.config.CooldownEntry;
 import org.Cry_Legende.sHCooldowns.config.Regles;
 import org.Cry_Legende.sHCooldowns.manager.CooldownManager;
 import org.Cry_Legende.sHCooldowns.util.FormatUtil;
+import org.Cry_Legende.socle.Couleurs;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -17,8 +18,8 @@ import java.util.Arrays;
 import java.util.UUID;
 
 /**
- * Alias (avant tout le monde) puis cooldowns (après les refus des autres plugins), sur chaque commande d'un joueur. Appelé depuis n'importe quel fil de jeu : tout ce qui est lu
- * ici est un instantané immuable ({@link Regles}) ou une structure concurrente ({@link CooldownManager}).
+ * Alias (avant tout le monde) puis cooldowns (après les refus des autres plugins), sur chaque commande d'un joueur. Appelé depuis
+ * n'importe quel fil de jeu : tout ce qui est lu ici est un instantané immuable ({@link Regles}) ou une structure concurrente ({@link CooldownManager}).
  */
 public class PlayerCommandListener implements Listener {
 
@@ -80,7 +81,7 @@ public class PlayerCommandListener implements Listener {
         long remainingMillis = cooldownManager.tryAcquire(playerUUID, activeEntry.getIdLower(), activeEntry.getCooldownMillis());
         if (remainingMillis > 0) {
             String formattedTime = FormatUtil.formatDuration(remainingMillis);
-            player.sendMessage(FormatUtil.colorize(configManager.getCooldownMessage().replace("%time%", formattedTime)));
+            player.sendMessage(Couleurs.codes(configManager.getCooldownMessage().replace("%time%", formattedTime)));
             event.setCancelled(true); // Annule l'exécution de la commande
         } else if (activeEntry.onlyIfInventoryChanges()) {
             refundIfUnchanged(player, activeEntry.getIdLower());

@@ -18,16 +18,15 @@ public class FormatUtil {
     }
 
     /**
-     * Formate une durée en millisecondes en une chaîne lisible (ex: "1h 30m 5s").
-     *
-     * @param millis Durée en millisecondes.
-     * @return Chaîne formatée.
+     * Formate une durée en millisecondes en une chaîne lisible (ex: "1h 30m 5s"). Une seconde entamée compte pour une : un temps
+     * d'attente ne s'affiche jamais « 0s ».
      */
     public static String formatDuration(long millis) {
         String[] unit = units;
-        if (millis < 0) {
-            return "0" + unit[3]; // Ou une autre indication d'erreur/temps invalide
+        if (millis <= 0) {
+            return "0" + unit[3];
         }
+        millis = (millis + 999) / 1000 * 1000;
 
         long days = TimeUnit.MILLISECONDS.toDays(millis);
         millis -= TimeUnit.DAYS.toMillis(days);
@@ -53,13 +52,5 @@ public class FormatUtil {
 
         // Supprimer l'espace final s'il y en a un
         return sb.toString().trim();
-    }
-
-    /**
-     * Remplace les codes couleurs Bukkit (&) par le caractère de section (§).
-     */
-    public static String colorize(String message) {
-        if (message == null) return null;
-        return message.replace('&', '§');
     }
 }

@@ -1,21 +1,15 @@
 package org.Cry_Legende.sHCooldowns.config;
 
-import org.Cry_Legende.socle.FichierConfig;
-import org.Cry_Legende.sHCooldowns.SHCooldowns;
 import org.Cry_Legende.sHCooldowns.util.TimeUtil;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
-import org.bukkit.configuration.file.YamlConfiguration;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
@@ -25,10 +19,10 @@ import java.util.logging.Logger;
  */
 public class ConfigManager {
 
-    // Sections dont les clés sont des entrées de l'utilisateur : les exemples du jar n'y sont jamais ajoutés
-    private static final String[] CONTENUS = {"cooldowns", "aliases"};
+    /** Sections dont les clés sont des entrées de l'utilisateur : les exemples du jar n'y sont jamais ajoutés. */
+    public static final String[] CONTENUS = {"cooldowns", "aliases"};
 
-    private final SHCooldowns plugin;
+    private final Logger log;
     private volatile FileConfiguration config;
 
     private volatile String cooldownMessage;
@@ -36,46 +30,8 @@ public class ConfigManager {
     private volatile String placeholderReadyMessage;
     private volatile Regles regles = Regles.VIDE;
 
-    public ConfigManager(SHCooldowns plugin) {
-        this.plugin = plugin;
-        loadConfig();
-    }
-
-    /** Lecture au démarrage : un fichier illisible est signalé et la configuration reste vide. */
-    public void loadConfig() {
-        YamlConfiguration yaml;
-        try {
-            yaml = FichierConfig.charger(plugin, "config.yml", CONTENUS);
-        } catch (IOException | InvalidConfigurationException e) {
-            plugin.getLogger().log(Level.SEVERE, "config.yml illisible : " + raison(e));
-            yaml = new YamlConfiguration();
-        }
-        apply(yaml);
-    }
-
-    /**
-     * Relit config.yml sans rien changer tant qu'il est illisible.
-     *
-     * @return null si tout est rechargé, sinon « config.yml\nerreur »
-     */
-    public String reload() {
-        YamlConfiguration yaml;
-        try {
-            yaml = FichierConfig.charger(plugin, "config.yml", CONTENUS);
-        } catch (IOException | InvalidConfigurationException e) {
-            String reason = raison(e).strip();
-            int newline = reason.indexOf('\n');
-            return "config.yml\n" + (newline < 0 ? reason : reason.substring(0, newline));
-        }
-        apply(yaml);
-        return null;
-    }
-
-    /** Message de l'erreur de lecture, sans le nom du fichier ajouté par FichierConfig. */
-    public static String raison(Exception e) {
-        Throwable cause = e instanceof InvalidConfigurationException && e.getCause() instanceof InvalidConfigurationException
-            ? e.getCause() : e;
-        return String.valueOf(cause.getMessage());
+    public ConfigManager(Logger log) {
+        this.log = log;
     }
 
     /** config.yml tel qu'il a été chargé (valeurs du jar pour les options absentes). */
@@ -83,13 +39,12 @@ public class ConfigManager {
         return config;
     }
 
-    private void apply(FileConfiguration config) {
-        Logger log = plugin.getLogger();
+    public void apply(FileConfiguration config) {
         Regles nouvelles = lire(config, log);
         this.config = config;
-        this.cooldownMessage = texte(config, "cooldown_message", "&cVous devez attendre %time% avant d'utiliser cette commande à nouveau.");
-        this.noPermissionMessage = texte(config, "no_permission_message", "&cVous n'avez pas la permission d'utiliser cette commande.");
-        this.placeholderReadyMessage = texte(config, "placeholder_ready_message", "Prêt");
+        this.cooldownMessage = config.getString("cooldown_message", "");
+        this.noPermissionMessage = config.getString("no_permission_message", "");
+        this.placeholderReadyMessage = config.getString("placeholder_ready_message", "");
         this.regles = nouvelles;
         log.info("Configuration chargée. " + nouvelles.groupes().size() + " groupe(s) de cooldowns et " + nouvelles.nombreAlias() + " alias chargés.");
     }
@@ -199,20 +154,9 @@ public class ConfigManager {
         return new Regles(aliasSimples, sauf, jokers, regles);
     }
 
-    /** Texte de config.yml (valeur du jar si l'option manque) ; {@code secours} seulement si le fichier était illisible. */
-    private static String texte(FileConfiguration config, String cle, String secours) {
-        String valeur = config.getString(cle);
-        return valeur != null ? valeur : secours;
-    }
-
     /** Alias et règles de la lecture en cours : un instantané qui ne change plus. */
     public Regles regles() {
         return regles;
-    }
-
-    /** Remplacement de la commande tapée par son alias, ou null. Voir {@link Regles#resoudreAlias(String)}. */
-    public String resolveAlias(String commandLine) {
-        return regles.resoudreAlias(commandLine);
     }
 
     /** Identifiants des groupes de cooldown, en minuscules. */

@@ -6,12 +6,12 @@ import org.Cry_Legende.sHCooldowns.listener.PlayerCommandListener;
 import org.Cry_Legende.sHCooldowns.manager.CooldownManager;
 import org.Cry_Legende.sHCooldowns.placeholder.CooldownPlaceholder;
 import org.Cry_Legende.sHCooldowns.util.FormatUtil;
+import org.Cry_Legende.socle.Couleurs;
 import org.Cry_Legende.socle.FichierConfig;
+import org.Cry_Legende.socle.Socle;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.permissions.Permission;
-import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
@@ -22,7 +22,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
-import java.util.logging.Level;
 
 public final class SHCooldowns extends JavaPlugin {
 
@@ -34,20 +33,12 @@ public final class SHCooldowns extends JavaPlugin {
 
     @Override
     public void onEnable() {
-        declarePermissions();
-        // Initialiser le fichier de données de cooldowns
+        Socle.demarrer(this);
         cooldownsDataFile = new File(getDataFolder(), "cooldowns_data.yml");
-
-        // Charger la configuration du plugin (config.yml)
-        try {
-            configManager = new ConfigManager(this);
-        } catch (Exception e) {
-            getLogger().log(Level.SEVERE, "Impossible de charger la configuration initiale! Le plugin ne peut pas démarrer correctement.", e);
-            getServer().getPluginManager().disablePlugin(this);
-            return;
-        }
-
-        loadMessages();
+        configManager = new ConfigManager(getLogger());
+        configManager.apply(readOrBundled("config.yml", ConfigManager.CONTENUS));
+        messages = readOrBundled("messages.yml");
+        applyMessages();
 
         // Initialiser les managers
         cooldownManager = new CooldownManager(getLogger());
@@ -76,20 +67,13 @@ public final class SHCooldowns extends JavaPlugin {
         Objects.requireNonNull(getCommand("shcooldowns"), "La commande shcooldowns n'est pas enregistrée dans plugin.yml !").setExecutor(admin);
         getCommand("shcooldowns").setTabCompleter(admin);
 
-
         // Intégration PlaceholderAPI (optionnelle)
-        if (Bukkit.getPluginManager().getPlugin("PlaceholderAPI") != null) {
+        if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
             cooldownPlaceholder = new CooldownPlaceholder(this, configManager, cooldownManager);
-            if (cooldownPlaceholder.canRegister()) { // PAPI > 2.9.0
-                cooldownPlaceholder.register();
-            } else {
-                getLogger().warning("Impossible d'enregistrer l'expansion PAPI (PAPI < 2.9.0 ou autre problème).");
-            }
+            cooldownPlaceholder.register();
         } else {
-            getLogger().warning("PlaceholderAPI non trouvé. Les placeholders %shcooldowns% ne seront pas disponibles.");
-            cooldownPlaceholder = null;
+            getLogger().warning("PlaceholderAPI absent : %shcooldowns_time_<id>% reste vide.");
         }
-
     }
 
     @Override
@@ -99,44 +83,31 @@ public final class SHCooldowns extends JavaPlugin {
             cooldownManager.saveCooldowns(cooldownsDataFile);
         }
 
-        // Désenregistrer l'expansion PAPI si elle a été enregistrée
-        if (cooldownPlaceholder != null && cooldownPlaceholder.isRegistered()) { // PAPI > 2.9.0
-            try {
-                cooldownPlaceholder.unregister();
-            } catch (Exception e) {
-                // Ignore, PAPI est peut-être déjà désactivé.
-            }
-        }
-
-    }
-
-    /** Déclare les permissions de plugin.yml si le serveur ne l'a pas fait (chargement à chaud). */
-    private void declarePermissions() {
-        PluginManager pm = getServer().getPluginManager();
-        for (Permission permission : getPluginMeta().getPermissions()) {
-            if (pm.getPermission(permission.getName()) == null) {
-                pm.addPermission(permission);
-            }
+        if (cooldownPlaceholder != null) {
+            cooldownPlaceholder.unregister();
         }
     }
 
-    /** messages.yml lu sans rien appliquer, avec les valeurs du jar pour toute clé absente du fichier du serveur. */
-    private YamlConfiguration readMessages() throws IOException, InvalidConfigurationException {
-        return FichierConfig.charger(this, "messages.yml");
+    /** Au démarrage, un fichier illisible laisse la place à celui du jar, le temps qu'il soit corrigé : sans lui, plus aucun délai. */
+    private YamlConfiguration readOrBundled(String name, String... contents) {
+        List<String> errors = new ArrayList<>();
+        YamlConfiguration read = read(name, errors, contents);
+        if (read != null) {
+            return read;
+        }
+        getLogger().severe(errors.getFirst().replace("\n", " illisible, celui du jar est utilisé jusqu'à sa correction (/shcooldowns reload) : "));
+        return YamlConfiguration.loadConfiguration(new InputStreamReader(getResource(name), StandardCharsets.UTF_8));
     }
 
-    private void loadMessages() {
+    /** Un fichier du plugin, complété des options nouvelles du jar ; null, et « fichier\nerreur » dans errors, s'il est illisible. */
+    private YamlConfiguration read(String name, List<String> errors, String... contents) {
         try {
-            messages = readMessages();
-        } catch (Exception e) {
-            getLogger().log(Level.SEVERE, "messages.yml illisible, textes par défaut utilisés : " + ConfigManager.raison(e));
-            messages = new YamlConfiguration();
-            try (InputStreamReader defaults = new InputStreamReader(Objects.requireNonNull(getResource("messages.yml")), StandardCharsets.UTF_8)) {
-                messages.setDefaults(YamlConfiguration.loadConfiguration(defaults));
-            } catch (Exception ignored) {
-            }
+            return FichierConfig.charger(this, name, contents);
+        } catch (IOException | InvalidConfigurationException e) {
+            Throwable cause = e instanceof InvalidConfigurationException && e.getCause() instanceof InvalidConfigurationException ? e.getCause() : e;
+            errors.add(name + "\n" + cause.getMessage());
+            return null;
         }
-        applyMessages();
     }
 
     /** Unités du temps restant, lues dans messages.yml. */
@@ -153,31 +124,10 @@ public final class SHCooldowns extends JavaPlugin {
      */
     public List<String> reloadAll() {
         List<String> errors = new ArrayList<>();
-        YamlConfiguration newMessages = null;
-        try {
-            newMessages = readMessages();
-        } catch (IOException | InvalidConfigurationException e) {
-            String reason = ConfigManager.raison(e).strip();
-            int newline = reason.indexOf('\n');
-            errors.add("messages.yml\n" + (newline < 0 ? reason : reason.substring(0, newline)));
-        }
-        // config.yml est vérifié en dernier : il n'est appliqué que si messages.yml est lisible aussi
+        YamlConfiguration newConfig = read("config.yml", errors, ConfigManager.CONTENUS);
+        YamlConfiguration newMessages = read("messages.yml", errors);
         if (errors.isEmpty()) {
-            String configError = configManager.reload();
-            if (configError != null) {
-                errors.add(configError);
-            }
-        } else {
-            YamlConfiguration probe = new YamlConfiguration();
-            try {
-                probe.load(new File(getDataFolder(), "config.yml"));
-            } catch (IOException | InvalidConfigurationException e) {
-                String reason = String.valueOf(e.getMessage()).strip();
-                int newline = reason.indexOf('\n');
-                errors.add("config.yml\n" + (newline < 0 ? reason : reason.substring(0, newline)));
-            }
-        }
-        if (errors.isEmpty()) {
+            configManager.apply(newConfig);
             messages = newMessages;
             applyMessages();
         }
@@ -191,10 +141,9 @@ public final class SHCooldowns extends JavaPlugin {
         for (int i = 0; i + 1 < placeholders.length; i += 2) {
             text = text.replace(placeholders[i], placeholders[i + 1]);
         }
-        return FormatUtil.colorize(text);
+        return Couleurs.codes(text);
     }
 
-    // Getters si nécessaire
     public ConfigManager getConfigManager() {
         return configManager;
     }

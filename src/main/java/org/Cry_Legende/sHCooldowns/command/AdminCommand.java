@@ -2,6 +2,7 @@ package org.Cry_Legende.sHCooldowns.command;
 
 import org.Cry_Legende.sHCooldowns.SHCooldowns;
 import org.Cry_Legende.sHCooldowns.util.FormatUtil;
+import org.Cry_Legende.socle.Couleurs;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -39,13 +40,13 @@ public class AdminCommand implements TabExecutor {
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
         List<String> allowed = allowed(sender);
         if (allowed.isEmpty()) {
-            sender.sendMessage(FormatUtil.colorize(plugin.getConfigManager().getNoPermissionMessage()));
+            sender.sendMessage(Couleurs.codes(plugin.getConfigManager().getNoPermissionMessage()));
             return true;
         }
         String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
         if (!allowed.contains(sub)) {
             if (SUBCOMMANDS.contains(sub)) {
-                sender.sendMessage(FormatUtil.colorize(plugin.getConfigManager().getNoPermissionMessage()));
+                sender.sendMessage(Couleurs.codes(plugin.getConfigManager().getNoPermissionMessage()));
             } else {
                 sender.sendMessage(plugin.getMessage("usage", "%subcommands%", String.join("|", allowed)));
             }

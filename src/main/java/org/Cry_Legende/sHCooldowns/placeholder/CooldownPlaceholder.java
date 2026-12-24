@@ -5,6 +5,7 @@ import org.Cry_Legende.sHCooldowns.SHCooldowns;
 import org.Cry_Legende.sHCooldowns.config.ConfigManager;
 import org.Cry_Legende.sHCooldowns.manager.CooldownManager;
 import org.Cry_Legende.sHCooldowns.util.FormatUtil;
+import org.Cry_Legende.socle.Couleurs;
 import org.bukkit.OfflinePlayer;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -65,7 +66,7 @@ public class CooldownPlaceholder extends PlaceholderExpansion {
                 return FormatUtil.formatDuration(remainingMillis); // "1h 5m 10s"
             } else {
                 // Pas en cooldown
-                return FormatUtil.colorize(configManager.getPlaceholderReadyMessage()); // "Prêt" (configurable)
+                return Couleurs.codes(configManager.getPlaceholderReadyMessage()); // "Prêt" (configurable)
             }
         }
 
